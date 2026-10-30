@@ -1,0 +1,114 @@
+
+# CS445 Final Project - Shared Interfaces
+
+This document defines the input and output formats for each module. Everyone should follow these interfaces so we can combine our code without having to rewrite individual functions.
+
+## Image Formats
+
+| Variable | Shape | Type | Description |
+|---|---|---|---|
+| rgb | (H, W, 3) | uint8 | RGB image, values 0-255 |
+| depth | (H, W) | float32 | Normalized depth, 1 = near, 0 = far |
+| alpha | (H, W) | float32 | Foreground mask, 1 = foreground |
+| hole_mask | (H, W) | bool | True for missing pixels |
+| focus_xy | (x, y) | tuple | Focus point in image coordinates |
+| shift | (dx, dy) | tuple | Camera movement in pixels |
+| frames | list | uint8 RGB | Animation frames |
+
+All images should use the same height and width when passed between modules.
+
+OpenCV reads images in BGR format, so images must be converted to RGB before processing.
+
+## 1. Depth Estimation - Akshar
+
+File: `src/depth.py`
+
+```python
+def predict_depth(rgb):
+    """
+    Estimate depth from a single RGB image.
+    Returns a normalized float32 depth map.
+    """
+    pass
+
+def refine_depth(rgb, depth):
+    """
+    Refine the depth map to improve boundaries.
+    """
+    pass
+```
+
+## 2. Segmentation and Portrait Mode - Nikhil
+
+Files: `src/segmentation.py`, `src/portrait.py`
+
+```python
+def make_subject_alpha(rgb, depth, focus_xy):
+    """
+    Generate a foreground mask.
+    Returns alpha values between 0 and 1.
+    """
+    pass
+
+def render_portrait(rgb, depth, focus_xy, strength):
+    """
+    Apply depth-dependent background blur.
+    Returns the final RGB image.
+    """
+    pass
+```
+
+## 3. Parallax Rendering - Zunaid
+
+File: `src/parallax.py`
+
+```python
+def render_parallax_frame(rgb, depth, alpha, shift):
+    """
+    Warp image layers using depth and camera movement.
+    Returns the warped RGB image and a hole mask.
+    """
+    pass
+```
+
+## 4. Inpainting and Animation - Alexander
+
+Files: `src/inpaint.py`, `src/video.py`
+
+```python
+def fill_holes(warped_rgb, hole_mask, background_rgb):
+    """
+    Fill missing pixels after parallax warping.
+    Returns the reconstructed RGB image.
+    """
+    pass
+
+def export_animation(frames, output_path, fps):
+    """
+    Export RGB frames as an animation.
+    """
+    pass
+```
+
+## 5. Full Pipeline - Team Integration
+
+File: `src/pipeline.py`
+
+```python
+def run_pipeline(image_path, settings):
+    """
+    Connect depth estimation, segmentation,
+    portrait rendering, parallax, and inpainting.
+    """
+    pass
+```
+
+## Development Rules
+
+- Everyone works on their own branch.
+- Do not modify another member's module without discussing it.
+- Keep the agreed input and output formats.
+- Each member must test their functions before requesting a merge.
+- All pull requests targeting main require three approvals.
+- New features should be completed before the November 20 feature lock.
+- The complete project must be ready by December 5, 2026.
