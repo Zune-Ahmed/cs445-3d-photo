@@ -1,0 +1,74 @@
+{
+  "person.jpg": [
+    {
+      "near": [
+        608,
+        1088
+      ],
+      "far": [
+        160,
+        192
+      ],
+      "note": "backpack vs trees behind"
+    },
+    {
+      "near": [
+        768,
+        608
+      ],
+      "far": [
+        64,
+        640
+      ],
+      "note": "man's head vs trees on the left"
+    }
+  ],
+  "coffee.jpg": [
+    {
+      "near": [
+        538,
+        800
+      ],
+      "far": [
+        768,
+        240
+      ],
+      "note": "mug vs back wall"
+    },
+    {
+      "near": [
+        192,
+        1376
+      ],
+      "far": [
+        1088,
+        288
+      ],
+      "note": "keyboard vs wall on the right"
+    }
+  ],
+  "landscape.jpg": [
+    {
+      "near": [
+        480,
+        1128
+      ],
+      "far": [
+        800,
+        180
+      ],
+      "note": "trees at the bottom vs sky"
+    },
+    {
+      "near": [
+        992,
+        1056
+      ],
+      "far": [
+        608,
+        624
+      ],
+      "note": "trees vs mountain"
+    }
+  ]
+}

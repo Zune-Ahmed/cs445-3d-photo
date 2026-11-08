@@ -6,3 +6,5 @@ Pillow
 pytest
 imageio
 imageio-ffmpeg
+torch
+transformers>=4.45

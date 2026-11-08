@@ -19,23 +19,32 @@ The project uses the following libraries:
 - pytest
 - imageio
 - imageio-ffmpeg
+- PyTorch (runs the depth model)
+- Hugging Face Transformers (loads the depth model)
 
 Additional dependencies will be documented as they are introduced.
 
 ## Pretrained Models
 
-Model information will be added after the depth estimation model is selected.
+### Depth Anything V2 Small (used in `src/depth.py`)
 
-For each model, we will record:
-- Model name and version
-- Original repository
-- License
-- Citation
-- Any modifications made
+- Model name and version: Depth Anything V2, Small (ViT-S), Hugging Face checkpoint `depth-anything/Depth-Anything-V2-Small-hf`. The exact weights commit is saved in every run's `depth_meta.json` (`weights_commit`) and can be pinned with `MODEL_REVISION` in `src/depth.py`.
+- Original repository: https://github.com/DepthAnything/Depth-Anything-V2
+- License: Apache-2.0. This covers the Small model only; the Base and Large models are CC-BY-NC-4.0, so we do not use them.
+- Citation: Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng, Hengshuang Zhao. "Depth Anything V2." NeurIPS 2024. arXiv:2406.09414.
+- Modifications: none to the model. We use the pretrained weights for inference only (no training or fine-tuning). Our own code resizes the output back to the input size, normalizes it to 0-1 (1 = near), and refines it with an edge-aware filter.
 
 ## Images and Videos
 
 Images used for testing and evaluation will be documented with their original sources and licenses.
+
+### Depth test photos (`data/input/`, CP1)
+
+| File | Source | License / permission |
+|---|---|---|
+| `data/input/person.jpg` | Unsplash (https://unsplash.com) | Unsplash License (free to use, attribution not required) |
+| `data/input/coffee.jpg` | Unsplash (https://unsplash.com) | Unsplash License (free to use, attribution not required) |
+| `data/input/landscape.jpg` | Unsplash (https://unsplash.com) | Unsplash License (free to use, attribution not required) |
 
 ## Team Contributions
 
