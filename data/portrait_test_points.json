@@ -1,0 +1,14 @@
+{
+  "images": [
+    {
+      "input": "input/segmentation_1.jpg",
+      "focus_xy": [3440, 5000],
+      "grabcut_rect": [2440, 3200, 2000, 4270]
+    },
+    {
+      "input": "input/segmentation_2.jpg",
+      "focus_xy": [2650, 3200],
+      "grabcut_rect": [1660, 1700, 1710, 1890]
+    }
+  ]
+}

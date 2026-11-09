@@ -43,16 +43,35 @@ def refine_depth(rgb, depth):
 Files: `src/segmentation.py`, `src/portrait.py`
 
 ```python
-def make_subject_alpha(rgb, depth, focus_xy):
+def make_subject_alpha(
+    rgb,
+    depth,
+    focus_xy,
+    depth_tolerance=0.08,
+    use_grabcut=False,
+    grabcut_rect=None,
+):
     """
-    Generate a foreground mask.
+    Generate a binary foreground mask with a focus-depth threshold.
+    If depth is None, use_grabcut must be true and grabcut_rect must be
+    supplied as (x, y, width, height). The focus point is (x, y).
+    GrabCut can also refine a depth-based mask when depth is provided.
     Returns alpha values between 0 and 1.
     """
     pass
 
-def render_portrait(rgb, depth, focus_xy, strength):
+def render_portrait(
+    rgb,
+    depth,
+    focus_xy,
+    strength,
+    use_grabcut=False,
+    grabcut_rect=None,
+):
     """
-    Apply depth-dependent background blur.
+    Keep the selected subject sharp and apply Gaussian blur to the background.
+    strength is between 0 and 1. For depth-independent use, pass depth=None,
+    use_grabcut=True, and a grabcut_rect.
     Returns the final RGB image.
     """
     pass

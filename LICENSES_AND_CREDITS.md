@@ -36,6 +36,11 @@ For each model, we will record:
 ## Images and Videos
 
 Images used for testing and evaluation will be documented with their original sources and licenses.
+| File | Source | License / permission |
+|---|---|---|
+| `data/input/segmentation_1.jpg` | Unsplash (https://unsplash.com) | Unsplash License (free to use; attribution not required) |
+| `data/input/segmentation_2.jpg` | Unsplash (https://unsplash.com) | Unsplash License (free to use; attribution not required) |
+
 
 ## Team Contributions
 
