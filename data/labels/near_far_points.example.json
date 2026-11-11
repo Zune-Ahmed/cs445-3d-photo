@@ -1,0 +1,9 @@
+{
+  "portrait.jpg": [
+    {"near": [612, 410], "far": [80, 60], "note": "EXAMPLE ONLY: face vs back wall"},
+    {"near": [600, 900], "far": [1500, 300], "note": "EXAMPLE ONLY: shoulder vs window"}
+  ],
+  "objects.jpg": [
+    {"near": [400, 700], "far": [400, 150], "note": "EXAMPLE ONLY: mug vs far shelf"}
+  ]
+}
