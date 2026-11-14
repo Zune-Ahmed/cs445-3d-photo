@@ -1,0 +1,15 @@
+{
+  "person.jpg": [
+    {"box": [560, 500, 940, 880], "label": "head and shoulder vs trees"},
+    {"box": [250, 600, 630, 900], "label": "bird on the shoulder (thin feathers) vs trees"}
+  ],
+  "coffee.jpg": [
+    {"box": [820, 520, 1120, 900], "label": "mug rim and handle vs wall"},
+    {"box": [280, 420, 560, 760], "label": "mug left edge vs bottle and wall"}
+  ],
+  "landscape.jpg": [
+    {"box": [1280, 360, 1600, 680], "label": "tree tops vs sky"},
+    {"box": [480, 500, 880, 860], "label": "mountain ridge vs sky, trees vs mountain"},
+    {"box": [250, 880, 650, 1200], "label": "dark tree bottoms vs dark ground"}
+  ]
+}
