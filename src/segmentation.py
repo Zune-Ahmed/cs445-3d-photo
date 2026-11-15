@@ -49,20 +49,26 @@ def validate_grabcut_rect(grabcut_rect, shape):
 
     x, y, width, height = (int(round(value)) for value in grabcut_rect)
     image_height, image_width = shape
-    if x <= 0 or y <= 0 or width <= 0 or height <= 0:
-        raise ValueError("grabcut_rect must have positive size and leave a background border")
-    if x + width >= image_width or y + height >= image_height:
-        raise ValueError("grabcut_rect must leave a background border inside the image")
-    return x, y, width, height
+    if width <= 0 or height <= 0:
+        raise ValueError("grabcut_rect must have positive size")
+
+    x0 = max(0, x)
+    y0 = max(0, y)
+    x1 = min(image_width, x + width)
+    y1 = min(image_height, y + height)
+    if x0 >= x1 or y0 >= y1:
+        raise ValueError("grabcut_rect must overlap the image")
+    return x0, y0, x1 - x0, y1 - y0
 
 
 def make_subject_alpha(
     rgb,
     depth,
     focus_xy,
-    depth_tolerance=0.08,
+    depth_tolerance=0.1,
     use_grabcut=False,
     grabcut_rect=None,
+    before_grabcut_path=None
 ):
     """Create a binary foreground mask from depth or a GrabCut rectangle.
 
@@ -86,8 +92,9 @@ def make_subject_alpha(
     else:
         depth, x, y = validate_depth(rgb, depth, focus_xy)
         focus_depth = depth[y, x]
-        candidates = depth >= focus_depth - depth_tolerance
+        candidates = np.abs(depth - focus_depth) <= depth_tolerance
         _, labels = cv2.connectedComponents(candidates.astype(np.uint8), connectivity=8)
+        # Keep only candidate pixels connected to the selected focus point.
         subject = labels == labels[y, x]
 
     if use_grabcut:
@@ -95,21 +102,59 @@ def make_subject_alpha(
         if height < 3 or width < 3:
             raise ValueError("GrabCut requires an image at least 3x3 pixels")
 
-        if depth is None:
-            x0, y0, rect_width, rect_height = rectangle
-            grabcut_mask = np.full((height, width), cv2.GC_BGD, dtype=np.uint8)
-            grabcut_mask[y0 : y0 + rect_height, x0 : x0 + rect_width] = cv2.GC_PR_FGD
-        else:
+        if grabcut_rect is not None:
+            rectangle = validate_grabcut_rect(grabcut_rect, rgb.shape[:2])
+            rect_x, rect_y, rect_width, rect_height = rectangle
+            if not (
+                rect_x <= x < rect_x + rect_width
+                and rect_y <= y < rect_y + rect_height
+            ):
+                raise ValueError("focus_xy must be inside grabcut_rect")
+        elif depth is not None:
+            rectangle = None
+
+        if rectangle is None:
             grabcut_mask = np.full((height, width), cv2.GC_PR_BGD, dtype=np.uint8)
             grabcut_mask[subject] = cv2.GC_PR_FGD
-            grabcut_mask[0, :] = cv2.GC_BGD
-            grabcut_mask[-1, :] = cv2.GC_BGD
-            grabcut_mask[:, 0] = cv2.GC_BGD
-            grabcut_mask[:, -1] = cv2.GC_BGD
+        else:
+            x0, y0, rect_width, rect_height = rectangle
+            rect_slice = np.s_[y0 : y0 + rect_height, x0 : x0 + rect_width]
+            grabcut_mask = np.full((height, width), cv2.GC_BGD, dtype=np.uint8)
+            grabcut_mask[rect_slice] = cv2.GC_PR_FGD
+            if depth is not None:
+                grabcut_mask[rect_slice] = cv2.GC_PR_BGD
+                depth_candidates = subject[rect_slice]
+                rect_mask = grabcut_mask[rect_slice]
+                rect_mask[depth_candidates] = cv2.GC_PR_FGD
 
-        grabcut_mask[max(0, y - 2) : y + 3, max(0, x - 2) : x + 3] = cv2.GC_FGD
+        seed_r = max(2, int(min(height, width) * 0.01))
+        seed_x0 = max(0, x - seed_r)
+        seed_x1 = min(width, x + seed_r + 1)
+        seed_y0 = max(0, y - seed_r)
+        seed_y1 = min(height, y + seed_r + 1)
+        if rectangle is not None:
+            x0, y0, rect_width, rect_height = rectangle
+            seed_x0 = max(seed_x0, x0)
+            seed_x1 = min(seed_x1, x0 + rect_width)
+            seed_y0 = max(seed_y0, y0)
+            seed_y1 = min(seed_y1, y0 + rect_height)
+        grabcut_mask[seed_y0:seed_y1, seed_x0:seed_x1] = cv2.GC_FGD
         background_model = np.zeros((1, 65), dtype=np.float64)
         foreground_model = np.zeros((1, 65), dtype=np.float64)
+
+        if before_grabcut_path is not None:
+            initial_alpha = (
+                subject.astype(np.uint8) * 255
+                if subject is not None
+                else np.isin(
+                    grabcut_mask, [cv2.GC_FGD, cv2.GC_PR_FGD]
+                ).astype(np.uint8) * 255
+            )
+            if not cv2.imwrite(str(before_grabcut_path), initial_alpha):
+                raise OSError(
+                    f"Could not write pre-GrabCut mask: {before_grabcut_path}"
+                )
+
         cv2.grabCut(
             rgb,
             grabcut_mask,
@@ -123,5 +168,7 @@ def make_subject_alpha(
             grabcut_mask == cv2.GC_FGD,
             grabcut_mask == cv2.GC_PR_FGD,
         )
+        _, labels = cv2.connectedComponents(subject.astype(np.uint8), connectivity=8)
+        subject = labels == labels[y, x]
 
     return subject.astype(np.float32)
