@@ -171,3 +171,80 @@ def test_cleanup_improves_synthetic_fill():
     err_raw = np.abs(raw_fill.astype(int) - gt)[clean].mean()
     err_clean = np.abs(clean_fill.astype(int) - gt)[clean].mean()
     assert err_clean < 0.6 * err_raw
+
+
+from src.inpaint import (make_background_plate, out_of_frame_mask, render_background_view,
+                         split_holes)
+from src.parallax import render_parallax_frame
+
+
+def two_plane_scene(h=60, w=90):
+    yy, xx = np.mgrid[0:h, 0:w]
+    background = np.stack([xx * 255 // (w - 1), yy * 255 // (h - 1), np.full_like(xx, 90)], -1).astype(np.uint8)
+    fg = np.zeros((h, w), bool)
+    fg[15:45, 35:55] = True
+    rgb = background.copy()
+    rgb[fg] = (240, 120, 40)
+    depth = np.where(fg, 0.9, 0.2).astype(np.float32)
+    return rgb, background, depth, fg
+
+
+@pytest.mark.parametrize("shift", [(10, 0), (-10, 0), (0, 8), (0, -8)])
+def test_out_of_frame_strip_matches_constant_depth_warp(shift):
+    h, w = 40, 60
+    depth = np.full((h, w), 0.5, np.float32)
+    rgb = np.full((h, w, 3), 128, np.uint8)
+    _, holes = render_parallax_frame(rgb, depth, np.zeros((h, w), np.float32), shift)
+    assert np.array_equal(out_of_frame_mask(depth, shift, margin=0), holes)
+
+
+def test_out_of_frame_empty_for_zero_shift_or_far_edges():
+    depth = np.zeros((20, 30), np.float32)
+    assert not out_of_frame_mask(depth, (12, 5)).any()
+    assert not out_of_frame_mask(np.full((20, 30), 0.7, np.float32), (0, 0)).any()
+
+
+def test_split_holes_separates_edge_strip_from_disocclusion():
+    rgb, _, depth, fg = two_plane_scene()
+    shift = (20, 0)
+    _, holes = render_parallax_frame(rgb, depth, fg.astype(np.float32), shift)
+    dis, outside = split_holes(holes, depth, shift)
+    assert np.array_equal(dis | outside, holes) and not (dis & outside).any()
+    assert outside[:, :4].all() and not outside[:, 10:].any()
+    assert dis[15:45, 39:53].all() and not dis[:, :39].any() and not dis[:, 53:].any()
+
+
+def test_background_plate_removes_subject_and_keeps_rest():
+    rgb, background, depth, fg = two_plane_scene()
+    plate, plate_depth, region = make_background_plate(rgb, depth, fg, dilate_px=2)
+    assert region[fg].all() and region.sum() > fg.sum()
+    assert np.array_equal(plate[~region], rgb[~region])
+    assert np.abs(plate[fg].astype(int) - background[fg].astype(int)).mean() < 25
+    assert np.allclose(plate_depth[fg], 0.2, atol=0.01)
+    assert np.array_equal(plate_depth[~region], depth[~region])
+
+
+def test_background_first_fill_beats_fill_after_warp():
+    rgb, background, depth, fg = two_plane_scene()
+    shift = (20, 0)
+    warped, holes = render_parallax_frame(rgb, depth, fg.astype(np.float32), shift)
+    truth, _ = render_parallax_frame(background, np.full_like(depth, 0.2), np.zeros_like(depth), shift)
+    dis, _ = split_holes(holes, depth, shift)
+
+    plate, plate_depth, _ = make_background_plate(rgb, depth, fg, dilate_px=2)
+    view = render_background_view(plate, plate_depth, shift)
+    first = fill_holes(warped, holes, background_rgb=view)
+    after = fill_holes(warped, holes)
+
+    err_first = np.abs(first.astype(int) - truth.astype(int))[dis].mean()
+    err_after = np.abs(after.astype(int) - truth.astype(int))[dis].mean()
+    assert err_first < 0.5 * err_after
+    assert not ((first == 0).all(-1) & holes).any()
+
+
+def test_background_view_has_no_holes():
+    rgb, _, depth, fg = two_plane_scene()
+    plate, plate_depth, _ = make_background_plate(rgb, depth, fg)
+    view = render_background_view(plate, plate_depth, (15, 0))
+    assert view.shape == rgb.shape and view.dtype == np.uint8
+    assert not (view == 0).all(-1).any()

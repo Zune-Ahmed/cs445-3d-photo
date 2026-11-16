@@ -132,12 +132,24 @@ def fill_propagate(rgb: np.ndarray, hole_mask: np.ndarray, depth: np.ndarray | N
     if not (~hole_mask).any():
         raise ValueError("hole_mask covers the whole image; nothing to propagate from")
 
-    img = rgb.astype(np.float32)
     avail = ~hole_mask
     if depth is not None:
         if depth.shape != hole_mask.shape:
             raise ValueError(f"depth shape {depth.shape} != {hole_mask.shape}")
         avail &= ~_block_near_side(hole_mask, depth.astype(np.float32), depth_gap)
+
+    img = _diffuse(rgb.astype(np.float32), hole_mask, avail)
+    out = np.clip(np.rint(img), 0, 255).astype(np.uint8)
+    out[~hole_mask] = rgb[~hole_mask]
+    return out
+
+
+def _diffuse(values: np.ndarray, hole_mask: np.ndarray, avail: np.ndarray) -> np.ndarray:
+    img = values.astype(np.float32).copy()
+    if img.ndim == 2:
+        return _diffuse(img[..., None], hole_mask, avail)[..., 0]
+    known = ~hole_mask
+    avail = avail.copy()
     todo = hole_mask.copy()
 
     while todo.any():
@@ -149,17 +161,14 @@ def fill_propagate(rgb: np.ndarray, hole_mask: np.ndarray, depth: np.ndarray | N
             cnt += wgt
         frontier = todo & (cnt > 0)
         if not frontier.any():
-            if (~hole_mask & ~avail).any():
-                avail |= ~hole_mask
+            if (known & ~avail).any():
+                avail |= known
                 continue
             raise RuntimeError("propagation stalled")
         img[frontier] = acc[frontier] / cnt[frontier, None]
         avail |= frontier
         todo &= ~frontier
-
-    out = np.clip(np.rint(img), 0, 255).astype(np.uint8)
-    out[~hole_mask] = rgb[~hole_mask]
-    return out
+    return img
 
 
 def fill_opencv(rgb: np.ndarray, hole_mask: np.ndarray, method: str = "telea",
@@ -202,6 +211,79 @@ def fill_holes(warped_rgb: np.ndarray, hole_mask: np.ndarray, background_rgb: np
 
     out[~hole_mask] = warped_rgb[~hole_mask]
     return out
+
+
+def out_of_frame_mask(depth: np.ndarray, shift: tuple[float, float], margin: int = 1) -> np.ndarray:
+    if depth.ndim != 2:
+        raise ValueError(f"depth must be (H, W), got {depth.shape}")
+    h, w = depth.shape
+    dx, dy = shift
+    d = depth.astype(np.float64)
+    cols = np.arange(w)[None, :]
+    rows = np.arange(h)[:, None]
+    strip = np.zeros((h, w), dtype=bool)
+
+    if dx > 0:
+        first_filled = np.rint(dx * d[:, 0])
+        strip |= cols < np.where(first_filled > 0, first_filled + margin, 0)[:, None]
+    elif dx < 0:
+        last_filled = np.rint((w - 1) + dx * d[:, -1])
+        start = np.where(last_filled < w - 1, last_filled + 1 - margin, w)
+        strip |= cols >= start[:, None]
+
+    if dy > 0:
+        first_filled = np.rint(dy * d[0, :])
+        strip |= rows < np.where(first_filled > 0, first_filled + margin, 0)[None, :]
+    elif dy < 0:
+        last_filled = np.rint((h - 1) + dy * d[-1, :])
+        start = np.where(last_filled < h - 1, last_filled + 1 - margin, h)
+        strip |= rows >= start[None, :]
+
+    return strip
+
+
+def split_holes(hole_mask: np.ndarray, depth: np.ndarray, shift: tuple[float, float],
+                margin: int = 1) -> tuple[np.ndarray, np.ndarray]:
+    _check_mask(hole_mask, hole_mask.shape)
+    if depth.shape != hole_mask.shape:
+        raise ValueError(f"depth shape {depth.shape} != {hole_mask.shape}")
+    outside = hole_mask & out_of_frame_mask(depth, shift, margin)
+    return hole_mask & ~outside, outside
+
+
+def make_background_plate(rgb: np.ndarray, depth: np.ndarray, fg_mask: np.ndarray,
+                          dilate_px: int = 4) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    _check_rgb(rgb)
+    _check_mask(fg_mask, rgb.shape[:2], "fg_mask")
+    if depth.shape != fg_mask.shape:
+        raise ValueError(f"depth shape {depth.shape} != {fg_mask.shape}")
+    if dilate_px > 0:
+        k = 2 * dilate_px + 1
+        region = cv2.dilate(fg_mask.astype(np.uint8), np.ones((k, k), np.uint8)).astype(bool)
+    else:
+        region = fg_mask.copy()
+    if region.all():
+        raise ValueError("foreground covers the whole image; no background to build a plate from")
+    if not region.any():
+        return rgb.copy(), depth.astype(np.float32).copy(), region
+
+    plate_rgb = fill_propagate(rgb, region)
+    plate_depth = _diffuse(depth.astype(np.float32), region, ~region)
+    plate_depth = np.clip(plate_depth, 0.0, 1.0).astype(np.float32)
+    plate_depth[~region] = depth[~region]
+    return plate_rgb, plate_depth, region
+
+
+def render_background_view(plate_rgb: np.ndarray, plate_depth: np.ndarray,
+                           shift: tuple[float, float]) -> np.ndarray:
+    from src.parallax import render_parallax_frame
+
+    _check_rgb(plate_rgb, "plate_rgb")
+    no_subject = np.zeros(plate_depth.shape, dtype=np.float32)
+    view, holes = render_parallax_frame(plate_rgb, plate_depth, no_subject, shift)
+    if holes.any():
+        view = fill_propagate(view, holes)
+    return view
 
 
 def hole_stats(hole_mask: np.ndarray) -> dict:
