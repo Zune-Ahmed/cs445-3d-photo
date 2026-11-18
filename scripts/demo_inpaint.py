@@ -75,12 +75,11 @@ def to_rgb_mask(mask: np.ndarray) -> np.ndarray:
 def zoom_box(mask: np.ndarray, pad: int = 24) -> tuple[int, int, int, int]:
     h, w = mask.shape
     n, _, st, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
-    best, best_area, best_interior = None, -1, False
+    best, best_area = None, -1
     for lab in range(1, n):
         x, y, bw, bh, area = st[lab]
-        interior = not (x == 0 or y == 0 or x + bw == w or y + bh == h)
-        if (interior, area) > (best_interior, best_area):
-            best, best_area, best_interior = (x, y, bw, bh), area, interior
+        if area > best_area:
+            best, best_area = (x, y, bw, bh), area
     if best is None:
         return 0, 0, w, h
     x, y, bw, bh = best
