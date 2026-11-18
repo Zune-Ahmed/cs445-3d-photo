@@ -47,7 +47,7 @@ def make_subject_alpha(
     rgb,
     depth,
     focus_xy,
-    depth_tolerance=0.08,
+    depth_tolerance=0.1,
     use_grabcut=False,
     grabcut_rect=None,
 ):
@@ -55,7 +55,8 @@ def make_subject_alpha(
     Generate a binary foreground mask with a focus-depth threshold.
     If depth is None, use_grabcut must be true and grabcut_rect must be
     supplied as (x, y, width, height). The focus point is (x, y).
-    GrabCut can also refine a depth-based mask when depth is provided.
+    GrabCut can also refine a depth-based mask when depth is provided. If a
+    rectangle is supplied with depth, it constrains the foreground candidates.
     Returns alpha values between 0 and 1.
     """
     pass
@@ -67,11 +68,23 @@ def render_portrait(
     strength,
     use_grabcut=False,
     grabcut_rect=None,
+    alpha=None,
 ):
     """
     Keep the selected subject sharp and apply Gaussian blur to the background.
     strength is between 0 and 1. For depth-independent use, pass depth=None,
-    use_grabcut=True, and a grabcut_rect.
+    use_grabcut=True, and a grabcut_rect. A precomputed alpha mask can be
+    passed to reuse segmentation.
+    Returns the uniform-blur RGB baseline.
+    """
+    pass
+
+def render_depth_aware_portrait(rgb, depth, focus_xy, strength, alpha,
+                                focus_band=0.04):
+    """
+    Apply depth-dependent Gaussian blur, increasing with distance from the
+    median depth around focus_xy. alpha is the foreground mask used for
+    crisp-subject compositing. strength is between 0 and 1.
     Returns the final RGB image.
     """
     pass
