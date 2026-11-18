@@ -1,0 +1,23 @@
+{
+  "photo": "cup.jpg",
+  "sha1": "c5d82b98e667cfc634d35deae9817fed69a07fcc",
+  "raw_min": 0.5272067189216614,
+  "raw_max": 5.642510414123535,
+  "size": [
+    518,
+    686
+  ],
+  "tta": true,
+  "instability": {
+    "mean": 0.0202,
+    "share_over_5pct": 0.0102
+  },
+  "model": {
+    "model_id": "depth-anything/Depth-Anything-V2-Small-hf",
+    "license": "Apache-2.0 (the Small checkpoint only)",
+    "device": "cpu",
+    "pinned_revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+    "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99"
+  },
+  "made": "2026-11-17 04:19"
+}

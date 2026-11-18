@@ -9,6 +9,12 @@ alignment score, the quick depth mask, the near/far calibration pair (with and
 without headroom), clipping, narrow depth ranges, and redoing results from
 saved model output (no model needed).
 
+CP3 added tests for the mirror averaging, the resizing, the CPU fallback,
+clear errors for bad inputs, the backwards and flat checks, the shared depth
+cache in data/depth, and estimate_depth (the one call main.py uses). They
+swap out only the torch part of the model run (_forward_once), so the rest of
+that code runs for real.
+
 Almost every test swaps the real model for a small fake one, so they run in a
 couple of seconds with no torch, no GPU and no downloads. The last test runs
 the real Depth Anything model on our photos; it is skipped unless you set
@@ -65,6 +71,66 @@ def fake_model_output(true_depth, shift=2, blur=2.0):
 
 def use_fake_model(monkeypatch, raw):
     monkeypatch.setattr(D, "predict_raw", lambda rgb: raw.copy())
+
+
+def fake_forward(rgb):
+    """Stand-in for one run of the real model, at a quarter of the photo's size:
+    red things come out near (raw 1 to 7, bigger = nearer, like Depth Anything)."""
+    small = cv2.resize(rgb, (max(1, rgb.shape[1] // 4), max(1, rgb.shape[0] // 4)), interpolation=cv2.INTER_AREA)
+    small = small.astype(np.float32) / 255.0
+    red = small[:, :, 0] - 0.5 * (small[:, :, 1] + small[:, :, 2])
+    return (1.0 + 6.0 * np.clip(red, 0.0, 1.0)).astype(np.float32)
+
+
+def tilted_forward(rgb):
+    """fake_forward plus a left-to-right tilt, like a model that is a bit off on one side."""
+    raw = fake_forward(rgb)
+    return raw + 0.5 * np.linspace(0.0, 1.0, raw.shape[1], dtype=np.float32)[None, :]
+
+
+def use_fake_forward(monkeypatch, forward=None):
+    """Swap only the torch part of the model run, so the mirror averaging,
+    resizing, cache and fallback code all still run for real."""
+    if forward is None:
+        forward = fake_forward
+    monkeypatch.setattr(D, "_forward_once", forward)
+    monkeypatch.setattr(D, "_device", "cpu")
+
+
+def no_model(rgb):
+    raise AssertionError("the model should not run here")
+
+
+def sky_scene(h=240, w=320):
+    """Blue sky on top, textured ground below that gets nearer toward the bottom.
+
+    Returns rgb and raw model output the right way around (bigger = nearer, sky = 0).
+    """
+    rng = np.random.default_rng(2)
+    yy, xx = np.mgrid[0:h, 0:w]
+    sky = yy < 0.4 * h
+    rgb = np.zeros((h, w, 3), np.float32)
+    rgb[sky] = [0.45, 0.65, 0.9]
+    rgb[~sky] = [0.35, 0.3, 0.2]
+    rgb[~sky] = rgb[~sky] + rng.normal(0, 0.08, (int((~sky).sum()), 3))
+    rgb = (np.clip(rgb, 0, 1) * 255).astype(np.uint8)
+    raw = np.where(sky, 0.0, 1.0 + 6.0 * (yy - 0.4 * h) / (0.6 * h)).astype(np.float32)
+    return rgb, raw
+
+
+def mentions(notes, word):
+    """True if one of the warning sentences contains word."""
+    for note in notes:
+        if word in note:
+            return True
+    return False
+
+
+def save_scene_photo(folder, name="scene.png"):
+    rgb, true_depth, disk = make_scene()
+    path = os.path.join(folder, name)
+    cv2.imwrite(path, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))
+    return path
 
 
 def band_around(mask, width=6):
@@ -434,6 +500,431 @@ def test_command_line_calibrate_uses_the_first_pair(tmp_path):
     assert meta["near_far_checks"][0]["gap_normalized"] > 0.79
 
 
+# ---------------------------------------------------------------- CP3: the model run (mirror averaging, resizing, CPU fallback)
+
+def test_mirror_averaging_cancels_a_one_sided_error(monkeypatch):
+    rgb, true_depth, disk = make_scene(240, 321)
+    use_fake_forward(monkeypatch, tilted_forward)
+    once = D.predict_raw(rgb, tta=False)
+    twice = D.predict_raw(rgb, tta=True)
+    background = shrink(~disk, 10)
+    # the tilt makes the flat background slope; averaging with the mirror run flattens it
+    assert once[background].std() > 0.1
+    assert twice[background].std() < 0.3 * once[background].std()
+
+
+def test_mirror_runs_agree_on_a_symmetric_scene(monkeypatch):
+    rgb, true_depth, disk = make_scene(240, 321)     # odd width, so the disk is centered exactly
+    use_fake_forward(monkeypatch)
+    low, unstable = D.predict_raw_lowres(rgb, tta=True)
+    assert D.instability_scores(unstable, low)["share_over_5pct"] < 0.02
+    use_fake_forward(monkeypatch, tilted_forward)
+    low, unstable = D.predict_raw_lowres(rgb, tta=True)
+    assert D.instability_scores(unstable, low)["share_over_5pct"] > 0.3
+    low, unstable = D.predict_raw_lowres(rgb, tta=False)
+    assert unstable is None
+
+
+def test_resizing_has_no_ring_at_sharp_edges():
+    low = np.zeros((20, 20), np.float32)
+    low[:, 10:] = 1.0                                  # a sharp near/far edge
+    plain = cv2.resize(low, (77, 77), interpolation=cv2.INTER_CUBIC)
+    assert plain.max() > 1.02 or plain.min() < -0.02   # plain bicubic overshoots
+    up = D.upsample_raw(low, (77, 77))
+    assert up.shape == (77, 77) and up.dtype == np.float32
+    assert up.min() >= 0.0 and up.max() <= 1.0
+
+
+def test_resizing_keeps_smooth_slopes():
+    low = np.tile(np.linspace(0, 1, 30, dtype=np.float32), (20, 1))
+    up = D.upsample_raw(low, (80, 120))
+    expected = cv2.resize(low, (120, 80), interpolation=cv2.INTER_LINEAR)
+    assert np.abs(up - expected).max() < 0.02
+
+
+def test_gpu_failure_falls_back_to_the_cpu(monkeypatch):
+    devices = []
+
+    def flaky(rgb):
+        devices.append(D._device)
+        if D._device == "cuda":
+            raise RuntimeError("CUDA out of memory")
+        return fake_forward(rgb)
+
+    def to_cpu():
+        D._device = "cpu"
+
+    monkeypatch.setattr(D, "_forward_once", flaky)
+    monkeypatch.setattr(D, "_move_model_to_cpu", to_cpu)
+    monkeypatch.setattr(D, "_device", "cuda")
+    rgb, true_depth, disk = make_scene()
+    raw = D.predict_raw(rgb, tta=False)
+    assert raw.shape == rgb.shape[:2]
+    assert devices == ["cuda", "cpu"]
+    assert D._device == "cpu"
+
+
+def test_errors_on_the_cpu_are_not_hidden(monkeypatch):
+    def broken(rgb):
+        raise RuntimeError("something else went wrong")
+
+    monkeypatch.setattr(D, "_forward_once", broken)
+    monkeypatch.setattr(D, "_device", "cpu")
+    rgb, true_depth, disk = make_scene()
+    with pytest.raises(RuntimeError):
+        D.predict_raw(rgb)
+
+
+def test_device_setting_is_checked(monkeypatch):
+    monkeypatch.setenv("CS445_DEPTH_DEVICE", "gpu")
+    with pytest.raises(ValueError):
+        D.pick_device()
+    monkeypatch.setenv("CS445_DEPTH_DEVICE", " CPU ")
+    assert D.pick_device() == "cpu"
+
+
+def test_missing_torch_gives_a_clear_message(monkeypatch):
+    monkeypatch.setitem(sys.modules, "torch", None)       # pretend torch isn't installed
+    monkeypatch.setattr(D, "_model", None)
+    rgb, true_depth, disk = make_scene()
+    with pytest.raises(ImportError, match="pip install"):
+        D.predict_raw(rgb)
+
+
+# ---------------------------------------------------------------- CP3: clear input checks
+
+def test_check_rgb_explains_common_mistakes():
+    with pytest.raises(ValueError, match="grayscale"):
+        D.check_rgb(np.zeros((4, 5), np.uint8))
+    with pytest.raises(ValueError, match="alpha"):
+        D.check_rgb(np.zeros((4, 5, 4), np.uint8))
+    with pytest.raises(ValueError, match="empty"):
+        D.check_rgb(np.zeros((0, 5, 3), np.uint8))
+
+
+def test_load_photo_gives_clear_errors(tmp_path):
+    folder = str(tmp_path)
+    with pytest.raises(FileNotFoundError, match="no such file"):
+        D.load_photo(os.path.join(folder, "missing.jpg"))
+    fake_heic = os.path.join(folder, "phone.heic")
+    with open(fake_heic, "wb") as f:
+        f.write(b"not really a photo")
+    with pytest.raises(FileNotFoundError, match="HEIC"):
+        D.load_photo(fake_heic)
+    tiny = os.path.join(folder, "tiny.png")
+    cv2.imwrite(tiny, np.zeros((8, 8, 3), np.uint8))
+    with pytest.raises(ValueError):
+        D.load_photo(tiny)
+
+
+def test_load_photo_handles_gray_and_rgba_files(tmp_path):
+    gray_path = os.path.join(str(tmp_path), "gray.png")
+    cv2.imwrite(gray_path, np.full((40, 50), 100, np.uint8))
+    rgb, scale = D.load_photo(gray_path)
+    assert rgb.shape == (40, 50, 3) and rgb.dtype == np.uint8
+    rgba_path = os.path.join(str(tmp_path), "rgba.png")
+    cv2.imwrite(rgba_path, np.full((40, 50, 4), 200, np.uint8))
+    rgb, scale = D.load_photo(rgba_path)
+    assert rgb.shape == (40, 50, 3)
+
+
+def test_photo_warnings():
+    rgb, true_depth, disk = make_scene()
+    assert D.photo_warnings(rgb) == []
+    blank = np.full((100, 100, 3), 128, np.uint8)
+    assert mentions(D.photo_warnings(blank), "one flat color")
+
+
+# ---------------------------------------------------------------- CP3: backwards and flat depth
+
+def test_backwards_depth_with_sky_gets_turned_around():
+    rgb, raw = sky_scene()
+    h, w = raw.shape
+    ground_xy = (w // 2, h - 10)
+    sky_xy = (w // 2, 10)
+    good, info = D.depth_from_raw(raw, rgb)
+    assert info["direction"]["verdict"] == "ok"
+    assert D.near_is_ahead(good, ground_xy, sky_xy)
+    fixed, info = D.depth_from_raw(-raw, rgb)            # a model with the opposite convention
+    assert info["direction"]["verdict"] == "backwards"
+    assert info["direction"]["flipped"]
+    assert D.near_is_ahead(fixed, ground_xy, sky_xy)
+    assert mentions(info["warnings"], "turned around")
+
+
+def test_flip_never_only_warns():
+    rgb, raw = sky_scene()
+    h, w = raw.shape
+    depth, info = D.depth_from_raw(-raw, rgb, flip="never")
+    assert not D.near_is_ahead(depth, (w // 2, h - 10), (w // 2, 10))
+    assert not info["direction"]["flipped"]
+    assert mentions(info["warnings"], "might be backwards")
+
+
+def test_an_upside_down_photo_is_only_a_warning():
+    rgb, raw = sky_scene()
+    h, w = raw.shape
+    upside_down_rgb = np.ascontiguousarray(rgb[::-1, ::-1])
+    upside_down_raw = np.ascontiguousarray(raw[::-1, ::-1])    # its depth is still right
+    depth, info = D.depth_from_raw(upside_down_raw, upside_down_rgb)
+    assert info["direction"]["verdict"] == "suspect"           # only the ground rule complains
+    assert not info["direction"]["flipped"]
+    assert D.near_is_ahead(depth, (w // 2, 10), (w // 2, h - 10))   # the ground is at the top now
+
+
+def test_flip_always_turns_it_around():
+    rgb, raw = sky_scene()
+    normal, info = D.depth_from_raw(raw, rgb)
+    turned, info = D.depth_from_raw(raw, rgb, flip="always")
+    assert np.allclose(turned, 1.0 - normal, atol=1e-6)
+    with pytest.raises(ValueError):
+        D.depth_from_raw(raw, rgb, flip="sometimes")
+
+
+def test_a_near_far_pair_sets_the_direction_itself():
+    rgb, raw = sky_scene()
+    h, w = raw.shape
+    depth, info = D.depth_from_raw(-raw, rgb, near_xy=(w // 2, h - 10), far_xy=(w // 2, 10))
+    assert info["direction"]["verdict"] == "set by the near/far pair"
+    assert D.near_is_ahead(depth, (w // 2, h - 10), (w // 2, 10))
+
+
+def test_the_disk_scene_is_not_called_backwards_or_flat():
+    rgb, true_depth, disk = make_scene()
+    depth, info = D.depth_from_raw(fake_model_output(true_depth), rgb)
+    assert info["direction"]["verdict"] == "ok"
+    assert info["flatness"]["contrast"] == 1.0
+    assert info["warnings"] == []
+
+
+def test_a_nearly_flat_scene_is_not_blown_up():
+    rgb, true_depth, disk = make_scene()
+    raw = 5.0 + 0.3 * fake_model_output(true_depth)     # everything at about the same distance
+    flat, info = D.depth_from_raw(raw, rgb)
+    assert 0.0 < info["flatness"]["contrast"] < 0.5
+    assert mentions(info["warnings"], "almost flat")
+    stretched, info2 = D.depth_from_raw(raw, rgb, flat_check=False)
+    assert flat.std() < 0.5 * stretched.std()
+    # the order is kept: the disk is still in front, just not by as much
+    assert flat[disk].mean() > flat[~disk].mean()
+    totally_flat, info3 = D.depth_from_raw(5.0 + 0.0001 * fake_model_output(true_depth), rgb)
+    assert np.allclose(totally_flat, 0.5, atol=1e-3)
+
+
+def test_flat_check_needs_the_model_s_own_numbers():
+    rgb, true_depth, disk = make_scene()
+    raw = 5.0 + 0.3 * fake_model_output(true_depth)
+    depth, info = D.depth_from_raw(raw, rgb, scale_known=False)    # e.g. a stretched PNG
+    assert info["flatness"]["relative_spread"] is None              # can't judge the spread
+    assert info["flatness"]["contrast"] == 1.0                      # and the photo has detail
+    assert depth.max() == 1.0
+
+
+def test_a_photo_with_no_detail_gets_flattened():
+    blank = np.full((120, 160, 3), 128, np.uint8)
+    yy, xx = np.mgrid[0:120, 0:160]
+    made_up = (1.0 + 4.0 * yy / 120.0).astype(np.float32)   # the kind of slope the model invents for a blank photo
+    depth, info = D.depth_from_raw(made_up, blank)
+    assert info["flatness"]["edge_share"] == 0.0
+    assert info["flatness"]["contrast"] == 0.0
+    assert np.allclose(depth, 0.5)
+    assert mentions(info["warnings"], "no detail")
+    stretched, info2 = D.depth_from_raw(made_up, blank, flat_check=False)
+    assert stretched.max() == 1.0                           # without the check it gets stretched
+
+
+def test_photos_with_detail_are_left_alone():
+    rgb, raw = sky_scene()
+    depth, info = D.depth_from_raw(raw, rgb)
+    assert info["flatness"]["edge_share"] > D.FULL_DETAIL
+    assert info["flatness"]["contrast"] == 1.0
+
+
+def test_instability_warning_only_above_the_limit():
+    assert D.instability_warning(None) is None
+    assert D.instability_warning({"mean": 0.01, "share_over_5pct": 0.02}) is None
+    note = D.instability_warning({"mean": 0.02, "share_over_5pct": 0.18})
+    assert "18%" in note and "mirrored" in note
+
+
+def test_weights_commit_falls_back_to_the_pinned_revision(monkeypatch):
+    class Config:
+        pass
+
+    class Model:
+        config = Config()            # newer transformers: no _commit_hash
+
+    class Hub:
+        @staticmethod
+        def try_to_load_from_cache(repo_id, filename, revision=None):
+            return None              # the cache lookup finds nothing
+
+    monkeypatch.setattr(D, "_model", Model())
+    monkeypatch.setitem(sys.modules, "huggingface_hub", Hub)
+    info = D.model_info()
+    assert info["weights_commit"] == D.MODEL_REVISION
+
+
+# ---------------------------------------------------------------- CP3: the shared depth cache (data/depth)
+
+def test_cache_gives_back_the_same_depth_without_the_model(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder)
+    rgb, scale = D.load_photo(photo)
+    cache = os.path.join(folder, "depth")
+    use_fake_forward(monkeypatch)
+    raw1, info1, unstable1 = D.get_raw(rgb, photo, cache, save_cache=True)
+    assert info1["source"] == "model"
+    assert os.path.exists(info1["cache_file"])
+    monkeypatch.setattr(D, "_forward_once", no_model)
+    raw2, info2, unstable2 = D.get_raw(rgb, photo, cache)
+    assert info2["source"] == "cache"
+    assert unstable2 is None
+    assert np.abs(raw1 - raw2).max() < 1e-3 * (raw1.max() - raw1.min())
+    depth, info = D.estimate_depth(rgb, photo, cache)        # the whole thing from the cache
+    assert info["raw"]["source"] == "cache"
+    assert info["raw"]["instability"] == info1["instability"]
+
+
+def test_cache_works_at_another_working_size(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder)
+    rgb, scale = D.load_photo(photo)
+    cache = os.path.join(folder, "depth")
+    use_fake_forward(monkeypatch)
+    D.get_raw(rgb, photo, cache, save_cache=True)
+    monkeypatch.setattr(D, "_forward_once", no_model)
+    bigger = cv2.resize(rgb, (640, 480), interpolation=cv2.INTER_CUBIC)
+    raw, info, unstable = D.get_raw(bigger, photo, cache)
+    assert info["source"] == "cache"
+    assert raw.shape == (480, 640)
+
+
+def test_cache_is_skipped_when_the_photo_changed(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder)
+    rgb, scale = D.load_photo(photo)
+    cache = os.path.join(folder, "depth")
+    use_fake_forward(monkeypatch)
+    D.get_raw(rgb, photo, cache, save_cache=True)
+    changed = rgb.copy()
+    changed[:20] = 0
+    cv2.imwrite(photo, cv2.cvtColor(changed, cv2.COLOR_RGB2BGR))
+    low, reason = D.load_raw_cache(cache, photo)
+    assert low is None and "changed" in reason
+    raw, info, unstable = D.get_raw(changed, photo, cache)
+    assert info["source"] == "model"
+
+
+def test_cache_is_skipped_for_a_cropped_photo(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder)
+    rgb, scale = D.load_photo(photo)
+    cache = os.path.join(folder, "depth")
+    use_fake_forward(monkeypatch)
+    D.get_raw(rgb, photo, cache, save_cache=True)
+    cropped = np.ascontiguousarray(rgb[:, :160])
+    raw, info, unstable = D.get_raw(cropped, photo, cache)
+    assert info["source"] == "model"
+    assert "shape" in info["cache_note"]
+
+
+def test_no_torch_is_fine_when_the_cache_has_the_photo(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder)
+    rgb, scale = D.load_photo(photo)
+    cache = os.path.join(folder, "depth")
+    real_forward = D._forward_once
+    use_fake_forward(monkeypatch)
+    D.get_raw(rgb, photo, cache, save_cache=True)
+    # now pretend this computer has no torch at all
+    monkeypatch.setattr(D, "_forward_once", real_forward)
+    monkeypatch.setitem(sys.modules, "torch", None)
+    monkeypatch.setattr(D, "_model", None)
+    depth, info = D.estimate_depth(rgb, photo, cache)
+    D.check_depth(depth, rgb.shape)
+    with pytest.raises(ImportError, match="no cached depth"):
+        D.estimate_depth(rgb, os.path.join(folder, "other.png"), cache)
+
+
+# ---------------------------------------------------------------- CP3: estimate_depth and the command line
+
+def test_estimate_depth_report_is_ready_for_metadata_json(monkeypatch):
+    rgb, true_depth, disk = make_scene()
+    use_fake_forward(monkeypatch)
+    depth, info = D.estimate_depth(rgb)
+    D.check_depth(depth, rgb.shape)
+    json.dumps(info)                        # has to be plain JSON for metadata.json
+    for key in ["raw", "normalization", "direction", "flatness", "refinement", "warnings", "seconds", "size"]:
+        assert key in info, key
+    assert info["raw"]["source"] == "model"
+    assert info["raw"]["tta"]
+    assert info["direction"]["verdict"] == "ok"
+    assert info["size"] == [rgb.shape[1], rgb.shape[0]]
+    h, w = depth.shape
+    assert D.near_is_ahead(depth, (w // 2, h // 2), (5, 5))
+
+
+def test_command_line_saves_and_reuses_the_cache(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder, "scene.jpg")
+    cache = os.path.join(folder, "depth")
+    use_fake_forward(monkeypatch)
+    out1 = os.path.join(folder, "out1")
+    D.main(["--input", photo, "--out", out1, "--cache-dir", cache, "--save-cache"])
+    assert os.path.exists(os.path.join(cache, "scene_raw16.png"))
+    assert os.path.exists(os.path.join(cache, "scene_raw.json"))
+    monkeypatch.setattr(D, "_forward_once", no_model)
+    out2 = os.path.join(folder, "out2")
+    D.main(["--input", photo, "--out", out2, "--cache-dir", cache])
+    with open(os.path.join(out2, "scene", "depth_meta.json")) as f:
+        meta = json.load(f)
+    assert meta["raw"]["source"] == "cache"
+    assert meta["direction"]["verdict"] == "ok"
+    assert os.path.exists(os.path.join(out2, "scene", "depth_check.png"))
+    first = np.load(os.path.join(out1, "scene", "depth.npy"))
+    second = np.load(os.path.join(out2, "scene", "depth.npy"))
+    assert np.abs(first - second).max() < 1e-3
+
+
+def test_command_line_skips_labels_outside_the_photo(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder, "scene.jpg")
+    broken = os.path.join(folder, "broken.jpg")
+    with open(broken, "wb") as f:
+        f.write(b"not an image")
+    labels = os.path.join(folder, "labels.json")
+    with open(labels, "w") as f:
+        json.dump({"scene.jpg": [{"near": [5000, 5000], "far": [5, 5], "note": "outside"},
+                                 {"near": [160, 120], "far": [5, 5], "note": "disk vs corner"}]}, f)
+    use_fake_forward(monkeypatch)
+    out = os.path.join(folder, "out")
+    D.main(["--input", broken, photo, "--out", out, "--labels", labels])
+    with open(os.path.join(out, "scene", "depth_meta.json")) as f:
+        meta = json.load(f)
+    assert len(meta["near_far_checks"]) == 1          # the pair outside the photo was skipped
+    assert meta["near_far_checks"][0]["refined_ok"]
+
+
+def test_one_bad_photo_does_not_stop_the_others(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    first = save_scene_photo(folder, "first.jpg")
+    second = save_scene_photo(folder, "second.jpg")
+    calls = []
+
+    def crashes_once(rgb):
+        calls.append(1)
+        if len(calls) == 1:
+            raise RuntimeError("the model crashed on the first photo")
+        return fake_forward(rgb)
+
+    use_fake_forward(monkeypatch, crashes_once)
+    out = os.path.join(folder, "out")
+    D.main(["--input", first, second, "--out", out])
+    assert not os.path.exists(os.path.join(out, "first", "depth_meta.json"))
+    assert os.path.exists(os.path.join(out, "second", "depth_meta.json"))
+
+
 # ---------------------------------------------------------------- files
 
 def test_save_and_load_depth(tmp_path):
@@ -476,3 +967,24 @@ def test_real_model_puts_hand_picked_near_points_ahead():
     assert total > 0
     # team target from the guide: at least 8 out of 10 pairs ordered sensibly
     assert correct >= 0.8 * total, "near/far order wrong for: " + "; ".join(misses)
+
+
+@pytest.mark.skipif(os.environ.get("RUN_DEPTH_MODEL_TESTS") != "1",
+                    reason="runs the real model; set RUN_DEPTH_MODEL_TESTS=1")
+def test_real_model_photos_are_not_flipped_or_flattened():
+    pytest.importorskip("torch")
+    pytest.importorskip("transformers")
+    folder = os.path.join(ROOT, "data", "input")
+    names = sorted(os.listdir(folder))
+    checked = 0
+    for name in names:
+        if os.path.splitext(name)[1].lower() not in [".jpg", ".jpeg", ".png"]:
+            continue
+        rgb, scale = D.load_photo(os.path.join(folder, name), max_side=640)
+        depth, info = D.estimate_depth(rgb)
+        D.check_depth(depth, rgb.shape)
+        # real photos the right way up should never get turned around or flattened
+        assert not info["direction"]["flipped"], name + ": " + str(info["direction"])
+        assert info["flatness"]["contrast"] == 1.0, name + ": " + str(info["flatness"])
+        checked += 1
+    assert checked > 0
