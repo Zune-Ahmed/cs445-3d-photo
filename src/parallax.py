@@ -5,24 +5,59 @@ def render_parallax_frame(rgb, depth, alpha, shift):
     h, w = depth.shape
     dx, dy = shift
 
-    warped = np.zeros_like(rgb)
-    hole_mask = np.ones((h, w), dtype=bool)
+    y, x = np.mgrid[:h, :w]
+    x2 = x + dx * depth
+    y2 = y + dy * depth
+
+    x0 = np.floor(x2).astype(int)
+    y0 = np.floor(y2).astype(int)
+    z = depth + 0.01 * alpha
+
     zbuf = np.full((h, w), -1.0, dtype='float32')
 
-    for y in range(h):
-        for x in range(w):
+    for oy in range(2):
+        for ox in range(2):
+            xx = x0 + ox
+            yy = y0 + oy
+            weight = (1 - abs(x2 - xx)) * (1 - abs(y2 - yy))
+            good = (weight > 0) & (xx >= 0) & (xx < w) & (yy >= 0) & (yy < h)
 
-            x2 = int(round(x + dx * depth[y, x]))
-            y2 = int(round(y + dy * depth[y, x]))
+            np.maximum.at(zbuf, (yy[good], xx[good]), z[good])
 
-            if x2 < 0 or x2 >= w or y2 < 0 or y2 >= h:
-                continue
+    colors = np.zeros((h, w, 3), dtype='float32')
+    total = np.zeros((h, w), dtype='float32')
 
-            z = depth[y, x] + 0.01 * alpha[y, x]
+    for oy in range(2):
+        for ox in range(2):
+            xx = x0 + ox
+            yy = y0 + oy
+            weight = (1 - abs(x2 - xx)) * (1 - abs(y2 - yy))
+            good = (weight > 0) & (xx >= 0) & (xx < w) & (yy >= 0) & (yy < h)
+            sy, sx = np.nonzero(good)
+            tx = xx[good]
+            ty = yy[good]
+            wt = weight[good]
+            keep = z[good] >= zbuf[ty, tx] - 0.001
 
-            if z >= zbuf[y2, x2]:
-                warped[y2, x2] = rgb[y, x]
-                zbuf[y2, x2] = z
-                hole_mask[y2, x2] = False
+            np.add.at(colors, (ty[keep], tx[keep]), rgb[sy[keep], sx[keep]] * wt[keep, None])
+            np.add.at(total, (ty[keep], tx[keep]), wt[keep])
+
+    hole_mask = total == 0
+    warped = np.zeros_like(rgb)
+    warped[~hole_mask] = np.clip(
+        np.rint(colors[~hole_mask] / total[~hole_mask, None]), 0, 255
+    ).astype('uint8')
 
     return warped, hole_mask
+
+
+def make_camera_shifts(n=17, distance=12):
+
+    if n < 1:
+        raise ValueError('n must be at least 1')
+
+    shifts = []
+    for t in np.linspace(0, 2 * np.pi, n):
+        shifts.append((float(distance * np.sin(t)), 0.0))
+
+    return shifts
