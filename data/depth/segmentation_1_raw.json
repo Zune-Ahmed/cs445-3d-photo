@@ -1,0 +1,23 @@
+{
+  "photo": "segmentation_1.jpg",
+  "sha1": "5f853cfa5c6f802219039e7844bc7ff43031b99e",
+  "raw_min": 0.0,
+  "raw_max": 7.213404178619385,
+  "size": [
+    518,
+    784
+  ],
+  "tta": true,
+  "instability": {
+    "mean": 0.0071,
+    "share_over_5pct": 0.0044
+  },
+  "model": {
+    "model_id": "depth-anything/Depth-Anything-V2-Small-hf",
+    "license": "Apache-2.0 (the Small checkpoint only)",
+    "device": "cpu",
+    "pinned_revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+    "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99"
+  },
+  "made": "2026-11-17 04:22"
+}
