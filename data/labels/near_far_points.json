@@ -45,6 +45,50 @@
         288
       ],
       "note": "keyboard vs wall on the right"
+    },
+    {
+      "near": [
+        417,
+        1267
+      ],
+      "far": [
+        538,
+        700
+      ],
+      "note": "keyboard vs mug"
+    },
+    {
+      "near": [
+        417,
+        633
+      ],
+      "far": [
+        100,
+        500
+      ],
+      "note": "mug vs bottle on the left"
+    },
+    {
+      "near": [
+        100,
+        500
+      ],
+      "far": [
+        500,
+        250
+      ],
+      "note": "bottle vs back wall"
+    },
+    {
+      "near": [
+        983,
+        633
+      ],
+      "far": [
+        958,
+        708
+      ],
+      "note": "mug handle vs wall seen through the handle"
     }
   ],
   "landscape.jpg": [
@@ -69,6 +113,63 @@
         624
       ],
       "note": "trees vs mountain"
+    }
+  ],
+  "segmentation_1.jpg": [
+    {
+      "near": [
+        3371,
+        4523
+      ],
+      "far": [
+        1579,
+        3499
+      ],
+      "note": "woman's back vs tanker truck"
+    },
+    {
+      "near": [
+        3200,
+        5973
+      ],
+      "far": [
+        1451,
+        5973
+      ],
+      "note": "her leg vs the road beside it"
+    },
+    {
+      "near": [
+        2731,
+        7979
+      ],
+      "far": [
+        3243,
+        6997
+      ],
+      "note": "road at the bottom edge vs her boots"
+    },
+    {
+      "near": [
+        1024,
+        3883
+      ],
+      "far": [
+        2560,
+        1280
+      ],
+      "note": "tanker truck vs sky"
+    },
+    {
+      "near": [
+        3772,
+        3686
+      ],
+      "far": [
+        4011,
+        3456
+      ],
+      "note": "right hat brim vs sky next to it"
     }
   ]
 }

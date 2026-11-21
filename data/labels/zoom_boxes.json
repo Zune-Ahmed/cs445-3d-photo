@@ -11,5 +11,16 @@
     {"box": [1280, 360, 1600, 680], "label": "tree tops vs sky"},
     {"box": [480, 500, 880, 860], "label": "mountain ridge vs sky, trees vs mountain"},
     {"box": [250, 880, 650, 1200], "label": "dark tree bottoms vs dark ground"}
+  ],
+  "segmentation_1.jpg": [
+    {"box": [2901, 3285, 4053, 4267], "label": "hat brim, loose hair and white shirt vs the pale sky", "limitation": true,
+     "probes": [
+       {"xy": [3413, 3541], "label": "hat crown"},
+       {"xy": [3123, 3661], "label": "left brim tip"},
+       {"xy": [3021, 4130], "label": "left shoulder edge"},
+       {"xy": [3106, 4113], "label": "white shirt collar next to the sky"},
+       {"xy": [3942, 3413], "label": "sky next to the hat"}
+     ]},
+    {"box": [3499, 3925, 4523, 5547], "label": "right arm and the gap at her waist"}
   ]
 }

@@ -21,19 +21,32 @@ OpenCV reads images in BGR format, so images must be converted to RGB before pro
 
 ## 1. Depth Estimation - Akshar
 
-File: `src/depth.py`
+File: `src/depth.py`. Frozen at the CP4 feature lock (Nov 20); details in `docs/depth_cp4.md`.
 
 ```python
-def predict_depth(rgb):
+def predict_depth(rgb, low_pct=2.0, high_pct=98.0, near_xy=None, far_xy=None,
+                  headroom=0.1, flip="auto", flat_check=True):
     """
     Estimate depth from a single RGB image.
-    Returns a normalized float32 depth map.
+    Returns a normalized float32 depth map (H, W) in [0, 1], 1 = near.
     """
     pass
 
-def refine_depth(rgb, depth):
+def refine_depth(rgb, depth, method="bilateral", radius=None, sigma_color=0.1,
+                 iterations=2, eps=1e-3):
     """
-    Refine the depth map to improve boundaries.
+    Refine the depth map to improve boundaries (joint bilateral filter
+    guided by the photo). Returns the same shape and 0-1 range.
+    """
+    pass
+
+def estimate_depth(rgb, photo_path=None, cache_dir=None, save_cache=False,
+                   method="bilateral", near_xy=None, far_xy=None, flip="auto",
+                   flat_check=True, tta=None):
+    """
+    One call for the pipeline: the team's saved depth from data/depth when it
+    has the photo (otherwise the model), then the checks and the refinement.
+    Returns (depth, info), where info is a JSON-ready report for metadata.json.
     """
     pass
 ```

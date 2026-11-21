@@ -2,6 +2,8 @@
 
 ## What it does
 
+The interface below is frozen since the CP4 feature lock (Nov 20): the arguments, defaults, model checkpoint and settings are written down in `FROZEN_SETTINGS` and checked by the tests. See `docs/depth_cp4.md`.
+
 - `estimate_depth(rgb, photo_path, cache_dir="data/depth") -> (depth, info)`: the one call for the pipeline (CP3).
   - Uses the team's saved depth in `data/depth` when it has the photo, and otherwise runs the model.
   - Then runs normalization and the checks, refines the depth, and returns a JSON report for `metadata.json`.
@@ -83,6 +85,7 @@ The photo is shrunk to 960 px on its longer side first (`--max-side`), since our
 - `docs/figures/depth_cp1/`: CP1 maps and near/far checks
 - `docs/figures/depth_cp2/`: comparison, normalization and mask figures
 - `docs/figures/depth_cp3/`: the evaluation photos, the check figures, the stress tests and the integration check
+- `docs/figures/depth_cp4/`: raw vs refined with near/far checks on a portrait and a layered photo, the limitation figure, and the frozen settings. Made with `python scripts/depth_compare.py --photos data/input/segmentation_1.jpg data/input/coffee.jpg` (no torch needed)
 
 ## Using it from other modules
 
@@ -156,11 +159,12 @@ Depth Anything gives relative inverse depth (bigger = closer), so normalization 
 - **The model makes up depth for blank areas.** The flat check handles a photo that is blank overall, but not a blank region inside a normal photo, like the wall behind the cup.
 - **Hard photos:** the mirror check flags where the model is unsure (the near trees in the landscape, the nearest people in the crowd), but doesn't fix it.
 - **Sky, glass, mirrors and shiny surfaces** are where monocular models usually go wrong.
+- **Hair, a thin hat brim and a white shirt against a pale sky** (`segmentation_1`, CP4): the model's outline is too smooth, and refinement fixes part of it but pushes parts of the subject toward the sky's depth where their colors match. This is the limitation for the paper: `docs/depth_cp4.md`, section 3.
 
 ## Tests
 
 ```
-python -m pytest tests/test_depth.py -v                              # 69 tests, a few seconds, no torch needed
+python -m pytest tests/test_depth.py -v                              # 78 tests, a few seconds, no torch needed
 RUN_DEPTH_MODEL_TESTS=1 python -m pytest tests/test_depth.py -v      # also the 2 real-model tests
 ```
 
@@ -175,4 +179,8 @@ RUN_DEPTH_MODEL_TESTS=1 python -m pytest tests/test_depth.py -v      # also the 
   - the backwards, flat and mirror checks, and clean resizing
   - shared depth for the 7 evaluation photos in `data/depth`
   - the integration check with the other modules, and the write-up (`docs/depth_cp3.md`)
-- **Next (CP4):** depth for the team's first comparisons, and help tuning the pipeline on the evaluation photos.
+- **CP4:**
+  - raw vs refined depth on a portrait and a layered photo, with 11 near/far checks (all correct in both maps)
+  - the frozen interface: `FROZEN_SETTINGS`, the model checkpoint and settings, and tests that lock them
+  - the hat and hair limitation, and draft paragraphs for the paper (`docs/depth_cp4.md`)
+- **Next (CP5):** the three-scene depth ablation (guide 8.1) with `scripts/depth_compare.py`, and help tuning the pipeline on the evaluation photos.

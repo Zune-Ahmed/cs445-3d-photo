@@ -1,0 +1,438 @@
+{
+  "segmentation_1.jpg": {
+    "photo": "segmentation_1.jpg",
+    "size": [
+      640,
+      960
+    ],
+    "scale": 0.11719,
+    "source": "cache",
+    "model": {
+      "model_id": "depth-anything/Depth-Anything-V2-Small-hf",
+      "license": "Apache-2.0 (the Small checkpoint only)",
+      "device": "cpu",
+      "pinned_revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99"
+    },
+    "interface_version": "cp4-2026-11-20",
+    "warnings": [],
+    "refine": {
+      "method": "bilateral",
+      "radius": 8,
+      "sigma_color": 0.1,
+      "iterations": 2,
+      "seconds": 4.5
+    },
+    "edge_alignment": {
+      "raw": 0.991,
+      "refined": 0.978
+    },
+    "pairs": [
+      {
+        "note": "woman's back vs tanker truck",
+        "near_xy": [
+          395.0,
+          530.0
+        ],
+        "far_xy": [
+          185.0,
+          410.0
+        ],
+        "raw": {
+          "near": 0.761,
+          "far": 0.184,
+          "margin": 0.578,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.765,
+          "far": 0.184,
+          "margin": 0.581,
+          "ok": true
+        }
+      },
+      {
+        "note": "her leg vs the road beside it",
+        "near_xy": [
+          375.0,
+          700.0
+        ],
+        "far_xy": [
+          170.0,
+          700.0
+        ],
+        "raw": {
+          "near": 0.776,
+          "far": 0.545,
+          "margin": 0.231,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.776,
+          "far": 0.538,
+          "margin": 0.238,
+          "ok": true
+        }
+      },
+      {
+        "note": "road at the bottom edge vs her boots",
+        "near_xy": [
+          320.0,
+          935.0
+        ],
+        "far_xy": [
+          380.0,
+          820.0
+        ],
+        "raw": {
+          "near": 0.972,
+          "far": 0.785,
+          "margin": 0.187,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.972,
+          "far": 0.784,
+          "margin": 0.188,
+          "ok": true
+        }
+      },
+      {
+        "note": "tanker truck vs sky",
+        "near_xy": [
+          120.0,
+          455.0
+        ],
+        "far_xy": [
+          300.0,
+          150.0
+        ],
+        "raw": {
+          "near": 0.167,
+          "far": 0.0,
+          "margin": 0.167,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.162,
+          "far": 0.0,
+          "margin": 0.162,
+          "ok": true
+        }
+      },
+      {
+        "note": "right hat brim vs sky next to it",
+        "near_xy": [
+          442.0,
+          432.0
+        ],
+        "far_xy": [
+          470.0,
+          405.0
+        ],
+        "raw": {
+          "near": 0.566,
+          "far": 0.0,
+          "margin": 0.566,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.563,
+          "far": 0.0,
+          "margin": 0.563,
+          "ok": true
+        }
+      }
+    ],
+    "zooms": [
+      {
+        "label": "hat brim, loose hair and white shirt vs the pale sky",
+        "box": [
+          340,
+          385,
+          475,
+          500
+        ],
+        "edge_alignment": {
+          "raw": 0.997,
+          "refined": 0.994
+        }
+      },
+      {
+        "label": "right arm and the gap at her waist",
+        "box": [
+          410,
+          460,
+          530,
+          650
+        ],
+        "edge_alignment": {
+          "raw": 0.974,
+          "refined": 0.971
+        }
+      }
+    ],
+    "limitation": {
+      "label": "hat brim, loose hair and white shirt vs the pale sky",
+      "box": [
+        340,
+        385,
+        475,
+        500
+      ],
+      "level": 0.473,
+      "probes": [
+        {
+          "label": "hat crown",
+          "xy": [
+            400.0,
+            415.0
+          ],
+          "raw": 0.681,
+          "refined": 0.678
+        },
+        {
+          "label": "left brim tip",
+          "xy": [
+            366.0,
+            429.0
+          ],
+          "raw": 0.603,
+          "refined": 0.559
+        },
+        {
+          "label": "left shoulder edge",
+          "xy": [
+            354.0,
+            484.0
+          ],
+          "raw": 0.246,
+          "refined": 0.638
+        },
+        {
+          "label": "white shirt collar next to the sky",
+          "xy": [
+            364.0,
+            482.0
+          ],
+          "raw": 0.715,
+          "refined": 0.391
+        },
+        {
+          "label": "sky next to the hat",
+          "xy": [
+            462.0,
+            400.0
+          ],
+          "raw": 0.0,
+          "refined": 0.0
+        }
+      ],
+      "change": {
+        "near_pixels": 6821,
+        "pushed_back": 381,
+        "pushed_back_share": 0.056,
+        "pulled_forward": 280,
+        "mask_kept": 0.961,
+        "mask_added": 0.02
+      }
+    }
+  },
+  "coffee.jpg": {
+    "photo": "coffee.jpg",
+    "size": [
+      768,
+      960
+    ],
+    "scale": 0.6,
+    "source": "cache",
+    "model": {
+      "model_id": "depth-anything/Depth-Anything-V2-Small-hf",
+      "license": "Apache-2.0 (the Small checkpoint only)",
+      "device": "cpu",
+      "pinned_revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99"
+    },
+    "interface_version": "cp4-2026-11-20",
+    "warnings": [],
+    "refine": {
+      "method": "bilateral",
+      "radius": 10,
+      "sigma_color": 0.1,
+      "iterations": 2,
+      "seconds": 6.9
+    },
+    "edge_alignment": {
+      "raw": 0.904,
+      "refined": 0.945
+    },
+    "pairs": [
+      {
+        "note": "mug vs back wall",
+        "near_xy": [
+          322.8,
+          480.0
+        ],
+        "far_xy": [
+          460.8,
+          144.0
+        ],
+        "raw": {
+          "near": 0.561,
+          "far": 0.055,
+          "margin": 0.507,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.561,
+          "far": 0.055,
+          "margin": 0.506,
+          "ok": true
+        }
+      },
+      {
+        "note": "keyboard vs wall on the right",
+        "near_xy": [
+          115.2,
+          825.6
+        ],
+        "far_xy": [
+          652.8,
+          172.8
+        ],
+        "raw": {
+          "near": 0.872,
+          "far": 0.02,
+          "margin": 0.852,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.871,
+          "far": 0.02,
+          "margin": 0.85,
+          "ok": true
+        }
+      },
+      {
+        "note": "keyboard vs mug",
+        "near_xy": [
+          250.2,
+          760.2
+        ],
+        "far_xy": [
+          322.8,
+          420.0
+        ],
+        "raw": {
+          "near": 0.766,
+          "far": 0.586,
+          "margin": 0.18,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.766,
+          "far": 0.585,
+          "margin": 0.18,
+          "ok": true
+        }
+      },
+      {
+        "note": "mug vs bottle on the left",
+        "near_xy": [
+          250.2,
+          379.8
+        ],
+        "far_xy": [
+          60.0,
+          300.0
+        ],
+        "raw": {
+          "near": 0.555,
+          "far": 0.307,
+          "margin": 0.248,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.555,
+          "far": 0.306,
+          "margin": 0.248,
+          "ok": true
+        }
+      },
+      {
+        "note": "bottle vs back wall",
+        "near_xy": [
+          60.0,
+          300.0
+        ],
+        "far_xy": [
+          300.0,
+          150.0
+        ],
+        "raw": {
+          "near": 0.307,
+          "far": 0.072,
+          "margin": 0.235,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.306,
+          "far": 0.072,
+          "margin": 0.235,
+          "ok": true
+        }
+      },
+      {
+        "note": "mug handle vs wall seen through the handle",
+        "near_xy": [
+          589.8,
+          379.8
+        ],
+        "far_xy": [
+          574.8,
+          424.8
+        ],
+        "raw": {
+          "near": 0.475,
+          "far": 0.125,
+          "margin": 0.35,
+          "ok": true
+        },
+        "refined": {
+          "near": 0.47,
+          "far": 0.125,
+          "margin": 0.345,
+          "ok": true
+        }
+      }
+    ],
+    "zooms": [
+      {
+        "label": "mug rim and handle vs wall",
+        "box": [
+          492,
+          312,
+          672,
+          540
+        ],
+        "edge_alignment": {
+          "raw": 0.992,
+          "refined": 1.0
+        }
+      },
+      {
+        "label": "mug left edge vs bottle and wall",
+        "box": [
+          168,
+          252,
+          336,
+          456
+        ],
+        "edge_alignment": {
+          "raw": 0.99,
+          "refined": 0.998
+        }
+      }
+    ]
+  }
+}
