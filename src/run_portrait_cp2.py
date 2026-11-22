@@ -88,73 +88,11 @@ def make_comparison(images):
     return comparison
 
 
-def erode_alpha(alpha, pixels):
-    """Shrink a binary alpha mask by the requested number of pixels."""
-    if not isinstance(pixels, int) or pixels < 0:
-        raise ValueError("erosion_pixels must be a non-negative integer")
-    if pixels == 0:
-        return alpha.copy()
-    validate_mask = (alpha >= 0.5).astype(np.uint8) * 255
-    kernel = cv2.getStructuringElement(
-        cv2.MORPH_ELLIPSE,
-        (pixels * 2 + 1, pixels * 2 + 1),
-    )
-    return (cv2.erode(validate_mask, kernel, iterations=1) > 0).astype(np.float32)
-
-
-def make_eroded_comparison(original, eroded_5, eroded_10):
-    """Create a six-column mask/result comparison for erosion experiments."""
-    images = [
-        np.repeat(original[0][:, :, np.newaxis], 3, axis=2),
-        np.repeat(eroded_5[0][:, :, np.newaxis], 3, axis=2),
-        np.repeat(eroded_10[0][:, :, np.newaxis], 3, axis=2),
-        original[1],
-        eroded_5[1],
-        eroded_10[1],
-    ]
-    labels = (
-        "Mask: 0 px",
-        "Mask: 5 px",
-        "Mask: 10 px",
-        "Medium: 0 px",
-        "Medium: 5 px",
-        "Medium: 10 px",
-    )
-
-    cell_width = 280
-    cell_height = 360
-    label_height = 34
-    comparison = np.full(
-        (cell_height + label_height, cell_width * len(labels), 3),
-        245,
-        dtype=np.uint8,
-    )
-    for index, (label, image) in enumerate(zip(labels, images)):
-        left = index * cell_width
-        cv2.putText(
-            comparison,
-            label,
-            (left + 8, 23),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.48,
-            (25, 25, 25),
-            1,
-            cv2.LINE_AA,
-        )
-        comparison[label_height:, left : left + cell_width] = fit_image(
-            image,
-            cell_width,
-            cell_height,
-        )
-    return comparison
-
-
 def generate_cp2_results(
     config_path,
     output_dir,
     max_size=960,
     recompute_depth=False,
-    erosion_pixels=0,
 ):
     """Run portrait rendering for every photo in a focus-point JSON file."""
     config_path = Path(config_path)
@@ -200,7 +138,6 @@ def generate_cp2_results(
             grabcut_rect=scaled_rect,
             before_grabcut_path=output_dir / f"{name}_alpha_before_grabcut.png"
         )
-        alpha = erode_alpha(alpha, erosion_pixels)
         baseline = render_portrait(
             rgb,
             depth=None,
@@ -282,19 +219,12 @@ def main():
         action="store_true",
         help="run the depth model instead of using the shared data/depth cache"
     )
-    parser.add_argument(
-        "--erosion-pixels",
-        type=int,
-        default=0,
-        help="shrink the subject alpha mask by this many pixels (default: 0)"
-    )
     args = parser.parse_args()
     generate_cp2_results(
         args.config,
         args.output_dir,
         args.max_size,
-        args.recompute_depth,
-        args.erosion_pixels
+        args.recompute_depth
     )
 
 

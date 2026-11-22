@@ -6,7 +6,7 @@ import pytest
 from src import depth as depth_module
 from src.portrait import render_depth_aware_portrait, render_portrait
 import src.run_portrait_cp2 as cp2_module
-from src.run_portrait_cp2 import erode_alpha, generate_cp2_results
+from src.run_portrait_cp2 import generate_cp2_results
 from src.segmentation import make_subject_alpha, validate_grabcut_rect
 
 
@@ -306,18 +306,6 @@ def test_depth_aware_portrait_prevents_subject_color_bleeding_into_background():
     )
 
     assert np.max(color_difference[background]) <= 3
-
-
-def test_erode_alpha_shrinks_mask_by_requested_pixels():
-    alpha = np.zeros((31, 31), dtype=np.float32)
-    cv2.circle(alpha, (15, 15), 12, 1.0, -1)
-
-    eroded_5 = erode_alpha(alpha, 5)
-    eroded_10 = erode_alpha(alpha, 10)
-
-    assert eroded_5.shape == alpha.shape
-    assert eroded_10.sum() < eroded_5.sum() < alpha.sum()
-    assert np.max(eroded_10) <= 1.0
 
 
 def test_depth_aware_portrait_strengths_increase_background_blur():
