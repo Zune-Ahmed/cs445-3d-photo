@@ -9,6 +9,10 @@
       "input": "input/segmentation_2.jpg",
       "focus_xy": [2650, 3200],
       "grabcut_rect": [1380, 1700, 1930, 1944]
+    },
+    {
+      "input": "input/coffee.jpg",
+      "focus_xy": [590, 770]
     }
   ]
 }

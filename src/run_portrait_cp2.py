@@ -1,4 +1,4 @@
-"""Generate CP2 baseline and depth-aware portrait comparisons."""
+"""Generate shared-depth baseline and depth-aware portrait comparisons."""
 
 import argparse
 import json
@@ -25,24 +25,16 @@ STRENGTHS = {
 }
 
 
-def get_depth(rgb, cache_path, recompute):
-    if cache_path.is_file() and not recompute:
-        cached_depth = depth_module.load_depth(cache_path)
-        # A cache from a differently sized processed image cannot be reused.
-        if cached_depth.shape == rgb.shape[:2]:
-            return cached_depth
-
-    predicted_depth = depth_module.predict_depth(rgb)
-    refined_depth = depth_module.refine_depth(
-        rgb,
-        predicted_depth,
-        method="bilateral",
-        radius=4,
-        iterations=1
-    )
-    depth_module.check_depth(refined_depth, rgb.shape)
-    depth_module.save_depth(refined_depth, cache_path)
-    return refined_depth
+def get_depth(rgb, photo_path, recompute):
+    if recompute:
+        depth, info = depth_module.estimate_depth(rgb)
+    else:
+        depth, info = depth_module.estimate_depth(
+            rgb,
+            photo_path=str(photo_path),
+            cache_dir="data/depth",
+        )
+    return depth, info
 
 
 def fit_image(image, width, height):
@@ -62,7 +54,7 @@ def fit_image(image, width, height):
 
 
 def make_comparison(images):
-    """Create a labeled, fixed-layout strip of the CP2 outputs."""
+    """Create a labeled, fixed-layout strip of the portrait outputs."""
     cell_width = 280
     cell_height = 360
     label_height = 34
@@ -96,13 +88,75 @@ def make_comparison(images):
     return comparison
 
 
+def erode_alpha(alpha, pixels):
+    """Shrink a binary alpha mask by the requested number of pixels."""
+    if not isinstance(pixels, int) or pixels < 0:
+        raise ValueError("erosion_pixels must be a non-negative integer")
+    if pixels == 0:
+        return alpha.copy()
+    validate_mask = (alpha >= 0.5).astype(np.uint8) * 255
+    kernel = cv2.getStructuringElement(
+        cv2.MORPH_ELLIPSE,
+        (pixels * 2 + 1, pixels * 2 + 1),
+    )
+    return (cv2.erode(validate_mask, kernel, iterations=1) > 0).astype(np.float32)
+
+
+def make_eroded_comparison(original, eroded_5, eroded_10):
+    """Create a six-column mask/result comparison for erosion experiments."""
+    images = [
+        np.repeat(original[0][:, :, np.newaxis], 3, axis=2),
+        np.repeat(eroded_5[0][:, :, np.newaxis], 3, axis=2),
+        np.repeat(eroded_10[0][:, :, np.newaxis], 3, axis=2),
+        original[1],
+        eroded_5[1],
+        eroded_10[1],
+    ]
+    labels = (
+        "Mask: 0 px",
+        "Mask: 5 px",
+        "Mask: 10 px",
+        "Medium: 0 px",
+        "Medium: 5 px",
+        "Medium: 10 px",
+    )
+
+    cell_width = 280
+    cell_height = 360
+    label_height = 34
+    comparison = np.full(
+        (cell_height + label_height, cell_width * len(labels), 3),
+        245,
+        dtype=np.uint8,
+    )
+    for index, (label, image) in enumerate(zip(labels, images)):
+        left = index * cell_width
+        cv2.putText(
+            comparison,
+            label,
+            (left + 8, 23),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            0.48,
+            (25, 25, 25),
+            1,
+            cv2.LINE_AA,
+        )
+        comparison[label_height:, left : left + cell_width] = fit_image(
+            image,
+            cell_width,
+            cell_height,
+        )
+    return comparison
+
+
 def generate_cp2_results(
     config_path,
     output_dir,
     max_size=960,
     recompute_depth=False,
+    erosion_pixels=0,
 ):
-    """Run depth-aware rendering for every photo in a focus-point JSON file."""
+    """Run portrait rendering for every photo in a focus-point JSON file."""
     config_path = Path(config_path)
     output_dir = Path(output_dir)
     if max_size < 1:
@@ -114,27 +168,29 @@ def generate_cp2_results(
     if not isinstance(images, list) or not images:
         raise ValueError("config must contain a non-empty 'images' list")
 
-    cache_dir = output_dir / "depth_cache"
-    cache_dir.mkdir(parents=True, exist_ok=True)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     for item in images:
         try:
             input_path = config_path.parent / item["input"]
             focus_xy = item["focus_xy"]
-            grabcut_rect = item["grabcut_rect"]
         except (TypeError, KeyError) as error:
             raise ValueError(
-                "Each image needs 'input', 'focus_xy', and 'grabcut_rect' fields"
+                "Each image needs 'input' and 'focus_xy' fields"
             ) from error
 
         rgb, scale_x, scale_y = load_rgb(input_path, max_size)
         # Focus points and rectangles are defined at the source image size.
         scaled_focus = resize_coordinates(focus_xy, scale_x, scale_y)
-        scaled_rect = resize_rectangle(grabcut_rect, scale_x, scale_y)
+        grabcut_rect = item.get("grabcut_rect")
+        scaled_rect = (
+            resize_rectangle(grabcut_rect, scale_x, scale_y)
+            if grabcut_rect is not None
+            else None
+        )
         name = Path(item["input"]).stem
 
-        depth = get_depth(rgb, cache_dir / f"{name}_depth.npy", recompute_depth)
+        depth, depth_info = get_depth(rgb, input_path, recompute_depth)
         # Depth seeds the candidate foreground inside the user-selected rectangle.
         alpha = make_subject_alpha(
             rgb,
@@ -144,6 +200,7 @@ def generate_cp2_results(
             grabcut_rect=scaled_rect,
             before_grabcut_path=output_dir / f"{name}_alpha_before_grabcut.png"
         )
+        alpha = erode_alpha(alpha, erosion_pixels)
         baseline = render_portrait(
             rgb,
             depth=None,
@@ -165,6 +222,11 @@ def generate_cp2_results(
         write_image(
             output_dir / f"{name}_depth.png",
             depth_module.depth_to_gray(depth),
+        )
+        np.save(output_dir / f"{name}_depth.npy", depth.astype(np.float32))
+        (output_dir / f"{name}_depth_info.json").write_text(
+            json.dumps(depth_info, indent=2),
+            encoding="utf-8",
         )
         write_image(
             output_dir / f"{name}_alpha.png",
@@ -194,7 +256,7 @@ def generate_cp2_results(
             output_dir / f"{name}_comparison.png",
             cv2.cvtColor(comparison, cv2.COLOR_RGB2BGR)
         )
-        print(f"Saved CP2 portrait comparisons for {input_path}")
+        print(f"Saved portrait comparisons for {input_path}")
 
 
 def main():
@@ -206,8 +268,8 @@ def main():
     )
     parser.add_argument(
         "--output-dir",
-        default="data/results/cp2-depth-aware-portrait-rendering",
-        help="directory for depth maps and portrait comparisons"
+        default="outputs/portrait",
+        help="directory for portrait outputs (depth maps and labeled comparisons)"
     )
     parser.add_argument(
         "--max-size",
@@ -218,14 +280,21 @@ def main():
     parser.add_argument(
         "--recompute-depth",
         action="store_true",
-        help="run the depth model again instead of loading cached maps"
+        help="run the depth model instead of using the shared data/depth cache"
+    )
+    parser.add_argument(
+        "--erosion-pixels",
+        type=int,
+        default=0,
+        help="shrink the subject alpha mask by this many pixels (default: 0)"
     )
     args = parser.parse_args()
     generate_cp2_results(
         args.config,
         args.output_dir,
         args.max_size,
-        args.recompute_depth
+        args.recompute_depth,
+        args.erosion_pixels
     )
 
 
