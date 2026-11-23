@@ -86,6 +86,7 @@ The photo is shrunk to 960 px on its longer side first (`--max-side`), since our
 - `docs/figures/depth_cp2/`: comparison, normalization and mask figures
 - `docs/figures/depth_cp3/`: the evaluation photos, the check figures, the stress tests and the integration check
 - `docs/figures/depth_cp4/`: raw vs refined with near/far checks on a portrait and a layered photo, the limitation figure, and the frozen settings. Made with `python scripts/depth_compare.py --photos data/input/segmentation_1.jpg data/input/coffee.jpg` (no torch needed)
+- `docs/figures/depth_cp5/`: the depth ablation on four scenes: the labeled before/after figure (`depth_ablation.png`), a bigger look at each scene, and every number (`ablation.md`). Made with `python scripts/depth_ablation.py` (no torch needed). The close-ups and probe points are in `data/labels/depth_ablation.json`
 
 ## Using it from other modules
 
@@ -155,7 +156,7 @@ Depth Anything gives relative inverse depth (bigger = closer), so normalization 
 
 - **Relative depth only, not meters.** It is a 2.5D effect, not a 3D reconstruction.
 - **Thin things are missing.** Anything under about 2 px at the model's 518 px resolution (hair strands, branches, railings) is missing from the model output, and refinement cannot bring it back.
-- **Refinement can only follow color edges.** Where the subject and what's behind it are the same color, it averages their depths together, so thin parts get pulled into the background and gaps fill in.
+- **Refinement can only follow color edges.** Where the subject and what's behind it are the same color, it averages their depths together, so thin parts get pulled into the background and gaps fill in. CP5 measured where this helps and where it hurts on four scenes (`docs/depth_cp5.md`).
 - **The model makes up depth for blank areas.** The flat check handles a photo that is blank overall, but not a blank region inside a normal photo, like the wall behind the cup.
 - **Hard photos:** the mirror check flags where the model is unsure (the near trees in the landscape, the nearest people in the crowd), but doesn't fix it.
 - **Sky, glass, mirrors and shiny surfaces** are where monocular models usually go wrong.
@@ -164,7 +165,7 @@ Depth Anything gives relative inverse depth (bigger = closer), so normalization 
 ## Tests
 
 ```
-python -m pytest tests/test_depth.py -v                              # 78 tests, a few seconds, no torch needed
+python -m pytest tests/test_depth.py -v                              # 81 tests, a few seconds, no torch needed
 RUN_DEPTH_MODEL_TESTS=1 python -m pytest tests/test_depth.py -v      # also the 2 real-model tests
 ```
 
@@ -183,4 +184,7 @@ RUN_DEPTH_MODEL_TESTS=1 python -m pytest tests/test_depth.py -v      # also the 
   - raw vs refined depth on a portrait and a layered photo, with 11 near/far checks (all correct in both maps)
   - the frozen interface: `FROZEN_SETTINGS`, the model checkpoint and settings, and tests that lock them
   - the hat and hair limitation, and draft paragraphs for the paper (`docs/depth_cp4.md`)
-- **Next (CP5):** the three-scene depth ablation (guide 8.1) with `scripts/depth_compare.py`, and help tuning the pipeline on the evaluation photos.
+- **CP5:**
+  - the depth ablation on four scenes (guide 8.1): one labeled before/after figure, 18 near/far pairs (all correct before and after), and probe points where refinement helps or hurts (`docs/depth_cp5.md`)
+  - runtime and hardware for the four photos, and the model configuration (frozen at CP4)
+- **Next (CP6):** final checks, the depth write-up and figures for the paper, and attribution.

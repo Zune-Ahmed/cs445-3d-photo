@@ -21,6 +21,28 @@
         640
       ],
       "note": "man's head vs trees on the left"
+    },
+    {
+      "near": [
+        1000,
+        1417
+      ],
+      "far": [
+        642,
+        1217
+      ],
+      "note": "blurry arm in the front corner vs his backpack"
+    },
+    {
+      "near": [
+        530,
+        742
+      ],
+      "far": [
+        250,
+        500
+      ],
+      "note": "bird vs the trees behind it"
     }
   ],
   "coffee.jpg": [
@@ -113,6 +135,17 @@
         624
       ],
       "note": "trees vs mountain"
+    },
+    {
+      "near": [
+        700,
+        550
+      ],
+      "far": [
+        1300,
+        150
+      ],
+      "note": "mountain vs sky"
     }
   ],
   "segmentation_1.jpg": [

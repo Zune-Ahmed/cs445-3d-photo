@@ -1,0 +1,45 @@
+{
+  "segmentation_1.jpg": {
+    "role": "portrait (hat and loose hair)",
+    "closeups": [
+      {"box": [2748, 3797, 3345, 4309], "label": "left shoulder, loose hair and shirt collar",
+       "probes": [
+         {"xy": [3021, 4130], "label": "left shoulder edge", "effect": "helps"},
+         {"xy": [3106, 4113], "label": "white shirt collar", "effect": "hurts"}]},
+      {"box": [3243, 3371, 3925, 3925], "label": "hat brim and crown against the pale sky",
+       "probes": [
+         {"xy": [3831, 3755], "label": "right brim edge", "effect": "hurts"},
+         {"xy": [3354, 3439], "label": "top of the crown", "effect": "hurts", "size": 3}]}
+    ]
+  },
+  "coffee.jpg": {
+    "role": "desk (layered objects)",
+    "closeups": [
+      {"box": [867, 550, 1067, 800], "label": "mug handle",
+       "probes": [
+         {"xy": [925, 615], "label": "top of the handle", "effect": "helps"},
+         {"xy": [957, 657], "label": "wall seen through the handle", "effect": "helps"}]}
+    ]
+  },
+  "landscape.jpg": {
+    "role": "landscape (gradual depth)",
+    "closeups": [
+      {"box": [992, 500, 1158, 667], "label": "pine top against the sky",
+       "probes": [
+         {"xy": [1052, 585], "label": "sky between the branches", "effect": "helps"}]},
+      {"box": [1133, 867, 1300, 1033], "label": "dark tree against the shadowed slope", "brighten": 3,
+       "probes": [
+         {"xy": [1205, 950], "label": "edge of the dark tree", "effect": "hurts"}]}
+    ]
+  },
+  "person.jpg": {
+    "role": "person with a bird (thin parts)",
+    "closeups": [
+      {"box": [358, 658, 692, 892], "label": "bird on his shoulder",
+       "probes": [
+         {"xy": [470, 855], "label": "his shoulder under the bird", "effect": "helps"},
+         {"xy": [388, 782], "label": "lower tail feather", "effect": "helps", "size": 3},
+         {"xy": [408, 705], "label": "upper tail feather", "effect": "hurts", "size": 3}]}
+    ]
+  }
+}
