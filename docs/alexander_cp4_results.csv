@@ -1,0 +1,43 @@
+scene,max_shift_px,method,mae_in_disocclusion,frame_to_frame_change,unfilled_px_after,ms_per_frame,hole_frac_mean,disocclusion_frac_mean,out_of_frame_frac_mean
+can_on_cup,12,cv2 Telea,31.41,2.42,0,9.1,0.00628,0.0017,0.00457
+can_on_cup,12,Team propagate,32.26,3.0,0,94.8,0.00628,0.0017,0.00457
+can_on_cup,12,Team propagate + cleanup,35.57,4.65,0,107.1,0.00628,0.0017,0.00457
+can_on_cup,12,Depth-aware,27.43,2.76,0,1487.0,0.00628,0.0017,0.00457
+can_on_cup,12,Background-first,9.63,2.0,0,317.6,0.00628,0.0017,0.00457
+can_on_cup,12,Background-first + cleanup,7.97,2.0,0,320.6,0.00628,0.0017,0.00457
+can_on_cup,12,"Background-first + cleanup, no grow",7.97,2.0,0,319.4,0.00628,0.0017,0.00457
+can_on_cup,24,cv2 Telea,31.95,3.76,0,12.6,0.01492,0.00497,0.00994
+can_on_cup,24,Team propagate,32.46,5.13,0,182.7,0.01492,0.00497,0.00994
+can_on_cup,24,Team propagate + cleanup,35.07,7.15,0,194.8,0.01492,0.00497,0.00994
+can_on_cup,24,Depth-aware,27.09,3.44,0,1717.2,0.01492,0.00497,0.00994
+can_on_cup,24,Background-first,12.04,3.2,0,413.4,0.01492,0.00497,0.00994
+can_on_cup,24,Background-first + cleanup,9.58,3.2,0,416.8,0.01492,0.00497,0.00994
+can_on_cup,24,"Background-first + cleanup, no grow",9.58,3.2,0,415.3,0.01492,0.00497,0.00994
+can_closet,12,cv2 Telea,,2.83,0,7.7,0.00409,0.00122,0.00287
+can_closet,12,Team propagate,,3.01,0,91.5,0.00409,0.00122,0.00287
+can_closet,12,Team propagate + cleanup,,4.51,0,108.0,0.00409,0.00122,0.00287
+can_closet,12,Depth-aware,,5.31,0,1442.6,0.00409,0.00122,0.00287
+can_closet,12,Background-first,,0.45,0,313.5,0.00409,0.00122,0.00287
+can_closet,12,Background-first + cleanup,,0.45,0,316.6,0.00409,0.00122,0.00287
+can_closet,12,"Background-first + cleanup, no grow",,0.45,0,315.1,0.00409,0.00122,0.00287
+can_closet,24,cv2 Telea,,3.99,0,10.1,0.00966,0.00336,0.00629
+can_closet,24,Team propagate,,4.12,0,182.7,0.00966,0.00336,0.00629
+can_closet,24,Team propagate + cleanup,,6.74,0,196.6,0.00966,0.00336,0.00629
+can_closet,24,Depth-aware,,2.35,0,1591.2,0.00966,0.00336,0.00629
+can_closet,24,Background-first,,1.05,0,403.5,0.00966,0.00336,0.00629
+can_closet,24,Background-first + cleanup,,1.05,0,406.7,0.00966,0.00336,0.00629
+can_closet,24,"Background-first + cleanup, no grow",,1.05,0,405.4,0.00966,0.00336,0.00629
+person,12,cv2 Telea,,3.13,0,6.1,0.00308,0.00072,0.00236
+person,12,Team propagate,,5.09,0,47.9,0.00308,0.00072,0.00236
+person,12,Team propagate + cleanup,,6.74,0,59.8,0.00308,0.00072,0.00236
+person,12,Depth-aware,,0.96,0,829.9,0.00308,0.00072,0.00236
+person,12,Background-first,,0.39,0,253.7,0.00308,0.00072,0.00236
+person,12,Background-first + cleanup,,0.39,0,256.3,0.00308,0.00072,0.00236
+person,12,"Background-first + cleanup, no grow",,0.39,0,255.2,0.00308,0.00072,0.00236
+person,24,cv2 Telea,,8.57,0,9.3,0.00819,0.00304,0.00515
+person,24,Team propagate,,11.0,0,101.2,0.00819,0.00304,0.00515
+person,24,Team propagate + cleanup,,14.65,0,112.2,0.00819,0.00304,0.00515
+person,24,Depth-aware,,1.58,0,874.2,0.00819,0.00304,0.00515
+person,24,Background-first,,0.78,0,320.6,0.00819,0.00304,0.00515
+person,24,Background-first + cleanup,,0.78,0,323.5,0.00819,0.00304,0.00515
+person,24,"Background-first + cleanup, no grow",,0.78,0,322.1,0.00819,0.00304,0.00515

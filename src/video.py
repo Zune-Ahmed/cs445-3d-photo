@@ -93,9 +93,9 @@ def read_animation(path) -> tuple[list[np.ndarray], float]:
     raise ValueError(f"unsupported file type: {path.name}")
 
 
-def check_frames(frames, hole_masks=None, hole_value=(0, 0, 0)) -> dict:
+def check_frames(frames, hole_masks=None, hole_value=(0, 0, 0), loop=False) -> dict:
     frames = list(frames)
-    report = {"frames": len(frames), "shape": None, "problems": [],
+    report = {"frames": len(frames), "shape": None, "problems": [], "warnings": [],
               "unfilled_hole_px": [], "duplicate_pairs": []}
     if not frames:
         report["problems"].append("no frames")
@@ -118,5 +118,46 @@ def check_frames(frames, hole_masks=None, hole_value=(0, 0, 0)) -> dict:
     for i in range(1, len(frames)):
         if frames[i].shape == frames[i - 1].shape and np.array_equal(frames[i], frames[i - 1]):
             report["duplicate_pairs"].append((i - 1, i))
+    if loop and len(frames) > 1 and frames[-1].shape == frames[0].shape:
+        seam = float(np.abs(frames[-1].astype(np.int16) - frames[0].astype(np.int16)).mean())
+        if seam < 0.5:
+            report["warnings"].append("last frame matches first frame: the loop holds one frame twice")
+    report["ok"] = not report["problems"]
+    return report
+
+
+def check_animation(path, frames=None, fps=None, tol=12.0) -> dict:
+    path = Path(path)
+    report = {"path": str(path), "problems": [], "warnings": []}
+    if not path.exists():
+        report["problems"].append("file does not exist")
+        report["ok"] = False
+        return report
+    decoded, file_fps = read_animation(path)
+    report.update({"frames_in_file": len(decoded), "size_hw": list(decoded[0].shape[:2]) if decoded else None,
+                   "fps_in_file": round(file_fps, 3), "bytes": path.stat().st_size})
+    if not decoded:
+        report["problems"].append("no frames could be decoded")
+    if fps is not None and path.suffix.lower() == ".mp4" and abs(file_fps - fps) > 0.01:
+        report["problems"].append(f"fps {file_fps:g} != expected {fps:g}")
+    if frames is not None and decoded:
+        source = prepare_frames(frames)
+        if len(decoded) != len(source):
+            report["problems"].append(f"{len(decoded)} frames in file, expected {len(source)}")
+        if decoded[0].shape != source[0].shape:
+            report["problems"].append(f"frame size {decoded[0].shape} != expected {source[0].shape}")
+        else:
+            errs, misplaced = [], []
+            for i, d in enumerate(decoded[:len(source)]):
+                diffs = {j: float(np.abs(d.astype(np.int16) - source[j].astype(np.int16)).mean())
+                         for j in (i - 1, i, i + 1) if 0 <= j < len(source)}
+                errs.append(diffs[i])
+                if diffs[i] > 2.0 and min(diffs.values()) < 0.6 * diffs[i]:
+                    misplaced.append(i)
+            report["mean_abs_error_max"] = round(max(errs), 2)
+            if max(errs) > tol:
+                report["problems"].append(f"decoded frames differ from the source by up to {max(errs):.1f}")
+            if misplaced:
+                report["problems"].append(f"frames out of order or skipped near {misplaced[:5]}")
     report["ok"] = not report["problems"]
     return report

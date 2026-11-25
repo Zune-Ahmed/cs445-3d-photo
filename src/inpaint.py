@@ -224,18 +224,18 @@ def out_of_frame_mask(depth: np.ndarray, shift: tuple[float, float], margin: int
     strip = np.zeros((h, w), dtype=bool)
 
     if dx > 0:
-        first_filled = np.rint(dx * d[:, 0])
+        first_filled = np.floor(dx * d[:, 0])
         strip |= cols < np.where(first_filled > 0, first_filled + margin, 0)[:, None]
     elif dx < 0:
-        last_filled = np.rint((w - 1) + dx * d[:, -1])
+        last_filled = np.ceil((w - 1) + dx * d[:, -1])
         start = np.where(last_filled < w - 1, last_filled + 1 - margin, w)
         strip |= cols >= start[:, None]
 
     if dy > 0:
-        first_filled = np.rint(dy * d[0, :])
+        first_filled = np.floor(dy * d[0, :])
         strip |= rows < np.where(first_filled > 0, first_filled + margin, 0)[None, :]
     elif dy < 0:
-        last_filled = np.rint((h - 1) + dy * d[-1, :])
+        last_filled = np.ceil((h - 1) + dy * d[-1, :])
         start = np.where(last_filled < h - 1, last_filled + 1 - margin, h)
         strip |= rows >= start[None, :]
 
@@ -284,6 +284,37 @@ def render_background_view(plate_rgb: np.ndarray, plate_depth: np.ndarray,
     if holes.any():
         view = fill_propagate(view, holes)
     return view
+
+
+FILL_METHODS = ("telea", "ns", "propagate", "propagate_depth", "plate")
+
+
+def fill_frame(warped_rgb: np.ndarray, hole_mask: np.ndarray, depth: np.ndarray,
+               shift: tuple[float, float], *, method: str = "plate",
+               background_rgb: np.ndarray | None = None, warped_depth: np.ndarray | None = None,
+               cleanup: bool = True, grow: int = 1) -> tuple[np.ndarray, dict]:
+    if method not in FILL_METHODS:
+        raise ValueError(f"method must be one of {FILL_METHODS}, got {method!r}")
+    _check_rgb(warped_rgb, "warped_rgb")
+    _check_mask(hole_mask, warped_rgb.shape[:2])
+
+    mask = clean_hole_mask(hole_mask, grow=grow) if cleanup else hole_mask
+    dis, outside = split_holes(mask, depth, shift)
+
+    if method == "plate":
+        if background_rgb is None:
+            raise ValueError("method='plate' needs background_rgb (from render_background_view)")
+        out = fill_holes(warped_rgb, mask, background_rgb=background_rgb)
+    elif method == "propagate_depth":
+        if warped_depth is None:
+            raise ValueError("method='propagate_depth' needs warped_depth")
+        out = fill_holes(warped_rgb, mask, method="propagate_depth", depth=warped_depth)
+    else:
+        out = fill_holes(warped_rgb, mask, method=method)
+
+    info = {"hole_px": int(hole_mask.sum()), "filled_px": int(mask.sum()),
+            "disocclusion_px": int(dis.sum()), "out_of_frame_px": int(outside.sum())}
+    return out, info
 
 
 def hole_stats(hole_mask: np.ndarray) -> dict:
