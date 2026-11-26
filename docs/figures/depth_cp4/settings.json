@@ -1,0 +1,78 @@
+{
+  "interface_version": "cp4-2026-11-20",
+  "model": {
+    "model_id": "depth-anything/Depth-Anything-V2-Small-hf",
+    "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+    "license": "Apache-2.0 (the Small checkpoint only)",
+    "mirror_averaging": true
+  },
+  "predict_depth": {
+    "args": [
+      "rgb"
+    ],
+    "defaults": {
+      "low_pct": 2.0,
+      "high_pct": 98.0,
+      "near_xy": null,
+      "far_xy": null,
+      "headroom": 0.1,
+      "flip": "auto",
+      "flat_check": true
+    },
+    "returns": "depth: (H, W) float32 in [0, 1], 1 = near, same size as rgb"
+  },
+  "refine_depth": {
+    "args": [
+      "rgb",
+      "depth"
+    ],
+    "defaults": {
+      "method": "bilateral",
+      "radius": null,
+      "sigma_color": 0.1,
+      "iterations": 2,
+      "eps": 0.001
+    },
+    "returns": "depth: same shape and 0-1 range as the depth it was given"
+  },
+  "estimate_depth": {
+    "args": [
+      "rgb"
+    ],
+    "defaults": {
+      "photo_path": null,
+      "cache_dir": null,
+      "save_cache": false,
+      "method": "bilateral",
+      "near_xy": null,
+      "far_xy": null,
+      "flip": "auto",
+      "flat_check": true,
+      "tta": null
+    },
+    "returns": "(depth, info): the refined depth and a JSON-ready report for metadata.json"
+  },
+  "radius_divisor": 80,
+  "checks": {
+    "flat_spread": 0.05,
+    "full_spread": 0.25,
+    "low_detail": 0.0005,
+    "full_detail": 0.003,
+    "backwards_level": 0.2,
+    "unstable_warn": 0.05
+  },
+  "cli": {
+    "max_side": 960,
+    "low_pct": 2.0,
+    "high_pct": 98.0,
+    "headroom": 0.1,
+    "method": "bilateral",
+    "radius": null,
+    "eps": 0.001,
+    "iterations": 2,
+    "flip": "auto",
+    "no_tta": false,
+    "no_flat_check": false
+  },
+  "cache_dir": "data/depth"
+}

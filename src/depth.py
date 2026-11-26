@@ -21,6 +21,12 @@ Main interface (team guide, section 0.5):
 One call for the pipeline (CP3), with checks and a report for metadata.json:
     depth, info = estimate_depth(rgb, photo_path, cache_dir="data/depth")
 
+Frozen at the CP4 feature lock (Nov 20, 2026): the arguments and defaults of
+these three functions, the model checkpoint and the settings in
+FROZEN_SETTINGS can't change any more, and tests/test_depth.py fails if one
+does. After the lock only bug fixes that come with a test go in.
+Written up in docs/depth_cp4.md.
+
 Make depth maps and comparison figures for some photos:
     python -m src.depth --input data/input/photo01.jpg data/input/photo02.jpg
 
@@ -39,8 +45,8 @@ import cv2
 import numpy as np
 
 MODEL_ID = "depth-anything/Depth-Anything-V2-Small-hf"
-# Exact weights version. None = latest. After a run, copy "weights_commit" from
-# depth_meta.json here so everyone loads the exact same weights.
+# Exact weights version: a commit of the Hugging Face model repo, so everyone
+# loads the exact same weights. Pinned since CP1 and frozen at CP4.
 MODEL_REVISION = "5426e4f0f36572d16453bbda7a8389317b1bef99"
 
 # The model is loaded the first time we need it, so importing this file (or
@@ -84,6 +90,48 @@ UNSTABLE_WARN = 0.05
 
 MISSING_LIBS = ("the depth model needs torch and transformers: run pip install -r requirements.txt "
                 "(or load the team's saved depth with cache_dir='data/depth', which doesn't need them)")
+
+
+# ---------------------------------------------------------------- CP4 feature lock
+
+# Everything the team's depth results depend on, written down at the feature
+# lock. The values are typed out here instead of copied from the names above
+# on purpose: tests/test_depth.py compares them with the real defaults and
+# constants, so changing one by accident makes a test fail. A copy is saved in
+# docs/figures/depth_cp4/settings.json and docs/depth_cp4.md explains them.
+INTERFACE_VERSION = "cp4-2026-11-20"
+FROZEN_SETTINGS = {
+    "interface_version": "cp4-2026-11-20",
+    "model": {
+        "model_id": "depth-anything/Depth-Anything-V2-Small-hf",
+        "revision": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+        "license": "Apache-2.0 (the Small checkpoint only)",
+        "mirror_averaging": True,
+    },
+    "predict_depth": {
+        "args": ["rgb"],
+        "defaults": {"low_pct": 2.0, "high_pct": 98.0, "near_xy": None, "far_xy": None,
+                     "headroom": 0.1, "flip": "auto", "flat_check": True},
+        "returns": "depth: (H, W) float32 in [0, 1], 1 = near, same size as rgb",
+    },
+    "refine_depth": {
+        "args": ["rgb", "depth"],
+        "defaults": {"method": "bilateral", "radius": None, "sigma_color": 0.1, "iterations": 2, "eps": 0.001},
+        "returns": "depth: same shape and 0-1 range as the depth it was given",
+    },
+    "estimate_depth": {
+        "args": ["rgb"],
+        "defaults": {"photo_path": None, "cache_dir": None, "save_cache": False, "method": "bilateral",
+                     "near_xy": None, "far_xy": None, "flip": "auto", "flat_check": True, "tta": None},
+        "returns": "(depth, info): the refined depth and a JSON-ready report for metadata.json",
+    },
+    "radius_divisor": 80,
+    "checks": {"flat_spread": 0.05, "full_spread": 0.25, "low_detail": 0.0005, "full_detail": 0.003,
+               "backwards_level": 0.2, "unstable_warn": 0.05},
+    "cli": {"max_side": 960, "low_pct": 2.0, "high_pct": 98.0, "headroom": 0.1, "method": "bilateral",
+            "radius": None, "eps": 0.001, "iterations": 2, "flip": "auto", "no_tta": False, "no_flat_check": False},
+    "cache_dir": "data/depth",
+}
 
 
 # ---------------------------------------------------------------- checks
@@ -1052,6 +1100,7 @@ def estimate_depth(rgb, photo_path=None, cache_dir=None, save_cache=False, metho
     info["refinement"] = {"method": method, "radius": radius, "sigma_color": 0.1, "iterations": 2}
     info["size"] = [int(rgb.shape[1]), int(rgb.shape[0])]
     info["warnings"] = notes
+    info["interface_version"] = INTERFACE_VERSION
     info["seconds"] = {"raw": raw_info["seconds"], "refine": round(time.time() - refine_start, 3),
                        "total": round(time.time() - start, 3)}
     return depth, info
@@ -1618,6 +1667,7 @@ def _one_photo(path, args, labels, zoom_boxes):
 
     meta = {
         "input": path,
+        "interface_version": INTERFACE_VERSION,
         "raw": raw_info,
         "working_size": [int(W), int(H)],
         "scale_from_original": scale,

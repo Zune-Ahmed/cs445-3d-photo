@@ -15,12 +15,20 @@ cache in data/depth, and estimate_depth (the one call main.py uses). They
 swap out only the torch part of the model run (_forward_once), so the rest of
 that code runs for real.
 
+CP4 froze the interface. Those tests check that the arguments and defaults
+of predict_depth, refine_depth and estimate_depth, the model checkpoint, the
+check levels and the command line defaults still match FROZEN_SETTINGS (and
+its copy in docs/figures/depth_cp4/settings.json), and that
+scripts/depth_compare.py runs and does the near/far checks.
+
 Almost every test swaps the real model for a small fake one, so they run in a
 couple of seconds with no torch, no GPU and no downloads. The last test runs
 the real Depth Anything model on our photos; it is skipped unless you set
 RUN_DEPTH_MODEL_TESTS=1 and data/labels/near_far_points.json exists.
 """
 
+import importlib.util
+import inspect
 import json
 import os
 import sys
@@ -934,6 +942,126 @@ def test_save_and_load_depth(tmp_path):
     back = D.load_depth(path)
     assert back.dtype == np.float32
     assert np.array_equal(back, depth)
+
+
+# ---------------------------------------------------------------- CP4: frozen interface
+
+def args_and_defaults(func):
+    """(names of the arguments without a default, {name: default} for the rest), in order."""
+    args = []
+    defaults = {}
+    for p in inspect.signature(func).parameters.values():
+        if p.default is inspect.Parameter.empty:
+            args.append(p.name)
+        else:
+            defaults[p.name] = p.default
+    return args, defaults
+
+
+@pytest.mark.parametrize("name", ["predict_depth", "refine_depth", "estimate_depth"])
+def test_frozen_functions_keep_their_arguments_and_defaults(name):
+    # teammates call these, so after the CP4 lock nothing about them can change
+    record = D.FROZEN_SETTINGS[name]
+    args, defaults = args_and_defaults(getattr(D, name))
+    assert args == record["args"]
+    assert list(defaults.items()) == list(record["defaults"].items())
+
+
+def test_frozen_model_checkpoint():
+    model = D.FROZEN_SETTINGS["model"]
+    assert D.FROZEN_SETTINGS["interface_version"] == D.INTERFACE_VERSION
+    assert D.MODEL_ID == model["model_id"] == "depth-anything/Depth-Anything-V2-Small-hf"
+    assert D.MODEL_REVISION == model["revision"]
+    assert D._is_commit_hash(D.MODEL_REVISION)        # an exact commit, not a branch like "main"
+    assert D.USE_TTA == model["mirror_averaging"]
+    assert "Apache-2.0" in model["license"]
+    assert D.model_info()["pinned_revision"] == model["revision"]
+
+
+def test_frozen_refinement_radius_and_check_levels():
+    record = D.FROZEN_SETTINGS
+    assert args_and_defaults(D.default_radius)[1]["divisor"] == record["radius_divisor"]
+    assert D.default_radius((480, 640)) == 6 and D.default_radius((720, 1280)) == 9
+    checks = record["checks"]
+    assert D.FLAT_SPREAD == checks["flat_spread"]
+    assert D.FULL_SPREAD == checks["full_spread"]
+    assert D.LOW_DETAIL == checks["low_detail"]
+    assert D.FULL_DETAIL == checks["full_detail"]
+    assert D.BACKWARDS_LEVEL == checks["backwards_level"]
+    assert D.UNSTABLE_WARN == checks["unstable_warn"]
+
+
+def test_frozen_command_line_defaults(monkeypatch):
+    seen = {}
+
+    def keep_args(path, args, labels, zoom_boxes):
+        seen["args"] = args
+
+    monkeypatch.setattr(D, "_one_photo", keep_args)
+    D.main(["--input", "photo.jpg"])
+    for key, value in D.FROZEN_SETTINGS["cli"].items():
+        assert getattr(seen["args"], key) == value, key
+
+
+def test_settings_record_in_docs_matches_the_code():
+    path = os.path.join(ROOT, "docs", "figures", "depth_cp4", "settings.json")
+    if not os.path.exists(path):
+        pytest.skip("no docs/figures/depth_cp4/settings.json")
+    with open(path) as f:
+        saved = json.load(f)
+    # json round trip, so tuples/floats are compared the way they are saved
+    assert saved == json.loads(json.dumps(D.FROZEN_SETTINGS))
+
+
+def test_reports_say_which_interface_made_them(monkeypatch):
+    rgb, true_depth, disk = make_scene()
+    use_fake_forward(monkeypatch)
+    depth, info = D.estimate_depth(rgb)
+    assert info["interface_version"] == D.INTERFACE_VERSION
+    json.dumps(info)
+
+
+def load_compare_script():
+    """scripts/depth_compare.py isn't part of a package, so load it from its path."""
+    path = os.path.join(ROOT, "scripts", "depth_compare.py")
+    spec = importlib.util.spec_from_file_location("depth_compare", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_comparison_script_makes_the_figures_and_checks_the_order(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder, "scene.png")
+    h, w = 240, 320
+    labels = {"scene.png": [
+        {"near": [w // 2, h // 2], "far": [12, 12], "note": "disk vs background"},
+        {"near": [12, 12], "far": [w // 2, h // 2], "note": "a pair the wrong way around on purpose"}]}
+    zooms = {"scene.png": [
+        {"box": [w // 2 - 70, h // 2 - 70, w // 2 + 70, h // 2 + 70], "label": "disk edge", "limitation": True,
+         "probes": [{"xy": [w // 2, h // 2], "label": "disk"}, {"xy": [w // 2 - 66, h // 2 - 66], "label": "background"}]}]}
+    with open(os.path.join(folder, "labels.json"), "w") as f:
+        json.dump(labels, f)
+    with open(os.path.join(folder, "zooms.json"), "w") as f:
+        json.dump(zooms, f)
+    use_fake_forward(monkeypatch)
+    compare = load_compare_script()
+    out = os.path.join(folder, "out")
+    results = compare.main(["--photos", photo, "--out", out, "--cache-dir", os.path.join(folder, "no_cache"),
+                            "--labels", os.path.join(folder, "labels.json"),
+                            "--zooms", os.path.join(folder, "zooms.json"), "--max-side", "0"])
+    for name in ["scene_raw_vs_refined.png", "scene_limitation.png", "checks.json", "checks.md", "settings.json"]:
+        assert os.path.exists(os.path.join(out, name)), name
+    result = results["scene.png"]
+    assert result["pairs"][0]["raw"]["ok"] and result["pairs"][0]["refined"]["ok"]
+    # a wrong pair has to show up as wrong, not be hidden
+    assert not result["pairs"][1]["raw"]["ok"] and not result["pairs"][1]["refined"]["ok"]
+    probes = result["limitation"]["probes"]
+    assert probes[0]["refined"] > probes[1]["refined"]
+    with open(os.path.join(out, "settings.json")) as f:
+        assert json.load(f) == json.loads(json.dumps(D.FROZEN_SETTINGS))
+    with open(os.path.join(out, "checks.md")) as f:
+        assert "wrong" in f.read()
 
 
 # ---------------------------------------------------------------- real model (opt-in)
