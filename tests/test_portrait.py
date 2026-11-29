@@ -247,6 +247,67 @@ def test_depth_aware_portrait_blurs_far_depth_more_than_near_depth():
     assert far_variance < near_variance
 
 
+def test_depth_aware_portrait_focus_point_controls_which_depth_stays_sharp():
+    size = 256
+    y, x = np.indices((size, size))
+    checker = ((x // 4 + y // 4) % 2 * 180 + 35).astype(np.uint8)
+    rgb = np.repeat(checker[:, :, np.newaxis], 3, axis=2)
+    depth = np.full((size, size), 0.2, dtype=np.float32)
+    depth[:, size // 2 :] = 0.8
+    alpha = np.zeros((size, size), dtype=np.float32)
+
+    left_focus_result = render_depth_aware_portrait(
+        rgb, depth, (48, 128), strength=1.0, alpha=alpha
+    )
+    right_focus_result = render_depth_aware_portrait(
+        rgb, depth, (208, 128), strength=1.0, alpha=alpha
+    )
+    left_region = (slice(64, 192), slice(16, 96))
+    right_region = (slice(64, 192), slice(160, 240))
+
+    left_focus_variance = np.var(
+        left_focus_result[left_region].astype(np.float32)
+    )
+    left_far_variance = np.var(
+        left_focus_result[right_region].astype(np.float32)
+    )
+    right_focus_variance = np.var(
+        right_focus_result[right_region].astype(np.float32)
+    )
+    right_far_variance = np.var(
+        right_focus_result[left_region].astype(np.float32)
+    )
+
+    assert left_focus_variance > left_far_variance
+    assert right_focus_variance > right_far_variance
+
+
+def test_depth_aware_portrait_prevents_subject_color_bleeding_into_background():
+    _, depth, alpha, subject = make_depth_aware_scene()
+    rgb_a = np.full((256, 256, 3), (40, 100, 180), dtype=np.uint8)
+    rgb_b = rgb_a.copy()
+    rgb_a[subject] = (255, 0, 0)
+    rgb_b[subject] = (0, 255, 0)
+    focus = (128, 128)
+
+    result_a = render_depth_aware_portrait(
+        rgb_a, depth, focus, strength=1.0, alpha=alpha
+    )
+    result_b = render_depth_aware_portrait(
+        rgb_b, depth, focus, strength=1.0, alpha=alpha
+    )
+
+    edge_sigma = min(2.0, max(0.7, 256 / 600.0))
+    soft_alpha = cv2.GaussianBlur(alpha, (0, 0), edge_sigma)
+    background = soft_alpha <= 0.01
+    color_difference = np.max(
+        np.abs(result_a.astype(np.int16) - result_b.astype(np.int16)),
+        axis=2,
+    )
+
+    assert np.max(color_difference[background]) <= 3
+
+
 def test_depth_aware_portrait_strengths_increase_background_blur():
     rgb, depth, alpha, _ = make_depth_aware_scene()
     far_region = (slice(100, 156), slice(12, 52))
@@ -351,26 +412,23 @@ def test_cp2_runner_saves_comparisons_and_reuses_cached_depth(tmp_path, monkeypa
 
     depth = np.full((80, 80), 0.2, dtype=np.float32)
     depth[25:56, 25:56] = 0.8
-    prediction_calls = []
+    depth_calls = []
 
-    def fake_predict_depth(image):
-        prediction_calls.append(image.shape)
-        return depth.copy()
+    def fake_estimate_depth(image, photo_path=None, cache_dir=None):
+        depth_calls.append((image.shape, photo_path, cache_dir))
+        source = "cache" if cache_dir else "model"
+        return depth.copy(), {"raw": {"source": source}}
 
-    monkeypatch.setattr(depth_module, "predict_depth", fake_predict_depth)
-    monkeypatch.setattr(
-        depth_module,
-        "refine_depth",
-        lambda image, prediction, **kwargs: prediction.copy(),
-    )
+    monkeypatch.setattr(depth_module, "estimate_depth", fake_estimate_depth)
     mask_depths = []
     original_make_subject_alpha = cp2_module.make_subject_alpha
 
     def track_mask_depth(image, depth, **kwargs):
         mask_depths.append(depth)
-        assert kwargs["grabcut_rect"] == (10, 10, 60, 60)
+        mask_rectangles.append(kwargs["grabcut_rect"])
         return original_make_subject_alpha(image, depth, **kwargs)
 
+    mask_rectangles = []
     monkeypatch.setattr(cp2_module, "make_subject_alpha", track_mask_depth)
 
     output_dir = tmp_path / "results"
@@ -379,6 +437,8 @@ def test_cp2_runner_saves_comparisons_and_reuses_cached_depth(tmp_path, monkeypa
 
     expected_outputs = (
         "portrait_depth.png",
+        "portrait_depth.npy",
+        "portrait_depth_info.json",
         "portrait_alpha_before_grabcut.png",
         "portrait_alpha.png",
         "portrait_baseline.png",
@@ -386,10 +446,35 @@ def test_cp2_runner_saves_comparisons_and_reuses_cached_depth(tmp_path, monkeypa
         "portrait_depth_aware_medium.png",
         "portrait_depth_aware_high.png",
         "portrait_comparison.png",
-        "depth_cache/portrait_depth.npy",
     )
     for relative_path in expected_outputs:
         assert (output_dir / relative_path).is_file()
-    assert len(prediction_calls) == 1
+    assert len(depth_calls) == 2
+    assert all(call[1] == str(image_path) for call in depth_calls)
+    assert all(call[2] == "data/depth" for call in depth_calls)
+    np.testing.assert_array_equal(np.load(output_dir / "portrait_depth.npy"), depth)
+    assert json.loads(
+        (output_dir / "portrait_depth_info.json").read_text(encoding="utf-8")
+    ) == {"raw": {"source": "cache"}}
     assert len(mask_depths) == 2
     assert all(mask is not None for mask in mask_depths)
+
+    generate_cp2_results(config_path, output_dir, max_size=80, recompute_depth=True)
+    assert depth_calls[-1][1:] == (None, None)
+
+    config_path.write_text(
+        json.dumps(
+            {
+                "images": [
+                    {
+                        "input": "input/portrait.png",
+                        "focus_xy": [40, 40]
+                    }
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    generate_cp2_results(config_path, output_dir, max_size=80)
+    assert mask_rectangles[:-1] == [(10, 10, 60, 60)] * 3
+    assert mask_rectangles[-1] is None
