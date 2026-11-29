@@ -189,10 +189,12 @@ def two_plane_scene(h=60, w=90):
     return rgb, background, depth, fg
 
 
-@pytest.mark.parametrize("shift", [(10, 0), (-10, 0), (0, 8), (0, -8)])
-def test_out_of_frame_strip_matches_constant_depth_warp(shift):
+@pytest.mark.parametrize("shift", [(10, 0), (-10, 0), (0, 8), (0, -8), (10.5, 0), (-7.25, 0),
+                                   (0, 6.5), (3.3, -4.7), (-8.9, 2.2)])
+@pytest.mark.parametrize("dval", [0.5, 0.37, 0.81])
+def test_out_of_frame_strip_matches_constant_depth_warp(shift, dval):
     h, w = 40, 60
-    depth = np.full((h, w), 0.5, np.float32)
+    depth = np.full((h, w), dval, np.float32)
     rgb = np.full((h, w, 3), 128, np.uint8)
     _, holes = render_parallax_frame(rgb, depth, np.zeros((h, w), np.float32), shift)
     assert np.array_equal(out_of_frame_mask(depth, shift, margin=0), holes)
@@ -248,3 +250,37 @@ def test_background_view_has_no_holes():
     view = render_background_view(plate, plate_depth, (15, 0))
     assert view.shape == rgb.shape and view.dtype == np.uint8
     assert not (view == 0).all(-1).any()
+
+
+from src.inpaint import fill_frame
+
+
+def test_fill_frame_methods_and_stats():
+    rgb, _, depth, fg = two_plane_scene()
+    shift = (20.5, 0)
+    warped, holes = render_parallax_frame(rgb, depth, fg.astype(np.float32), shift)
+    plate, plate_depth, _ = make_background_plate(rgb, depth, fg)
+    view = render_background_view(plate, plate_depth, shift)
+    for method in ("telea", "ns", "propagate", "plate"):
+        out, info = fill_frame(warped, holes, depth, shift, method=method, background_rgb=view, cleanup=False)
+        assert out.shape == rgb.shape and out.dtype == np.uint8
+        assert np.array_equal(out[~holes], warped[~holes])
+        assert info["hole_px"] == info["filled_px"] == int(holes.sum())
+        assert info["disocclusion_px"] + info["out_of_frame_px"] == info["filled_px"]
+        assert info["disocclusion_px"] > 0 and info["out_of_frame_px"] > 0
+
+
+def test_fill_frame_cleanup_and_errors():
+    rgb, _, depth, fg = two_plane_scene()
+    shift = (20, 0)
+    warped, holes = render_parallax_frame(rgb, depth, fg.astype(np.float32), shift)
+    _, info = fill_frame(warped, holes, depth, shift, method="propagate")
+    assert info["filled_px"] > info["hole_px"]
+    _, info = fill_frame(warped, holes, depth, shift, method="propagate", cleanup=True, grow=0)
+    assert info["filled_px"] >= info["hole_px"]
+    with pytest.raises(ValueError):
+        fill_frame(warped, holes, depth, shift, method="plate")
+    with pytest.raises(ValueError):
+        fill_frame(warped, holes, depth, shift, method="propagate_depth")
+    with pytest.raises(ValueError):
+        fill_frame(warped, holes, depth, shift, method="magic")

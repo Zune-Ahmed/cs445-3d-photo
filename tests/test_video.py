@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from src.video import check_frames, export_animation, prepare_frames, read_animation
+from src.video import check_animation, check_frames, export_animation, prepare_frames, read_animation
 
 
 def ramp_frames(n=12, h=48, w=64):
@@ -92,3 +92,44 @@ def test_check_frames_with_sentinel_ignores_real_black():
     assert check_frames([frame], [mask], hole_value=(255, 0, 255))["ok"]
     frame[2, 2] = (255, 0, 255)
     assert check_frames([frame], [mask], hole_value=(255, 0, 255))["unfilled_hole_px"] == [1]
+
+
+
+def square_frames(n=10):
+    frames = []
+    for i in range(n):
+        f = np.zeros((64, 96, 3), np.uint8)
+        f[20:44, 4 + 6 * i:28 + 6 * i] = 255
+        frames.append(f)
+    return frames
+
+
+def test_check_frames_loop_seam_warning():
+    frames = ramp_frames(4)
+    assert not check_frames(frames, loop=True)["warnings"]
+    looped = frames + [frames[0].copy()]
+    report = check_frames(looped, loop=True)
+    assert report["ok"] and report["warnings"]
+
+
+def test_check_animation_passes_good_video(tmp_path):
+    frames = square_frames()
+    path = export_animation(frames, tmp_path / "ok.mp4", fps=12)
+    report = check_animation(path, frames=frames, fps=12)
+    assert report["ok"], report["problems"]
+    assert report["frames_in_file"] == 10 and report["fps_in_file"] == 12
+
+
+def test_check_animation_catches_wrong_fps_count_and_order(tmp_path):
+    frames = square_frames()
+    path = export_animation(frames, tmp_path / "a.mp4", fps=24)
+    assert not check_animation(path, frames=frames, fps=12)["ok"]
+    assert not check_animation(path, frames=frames[:-1], fps=24)["ok"]
+    swapped = frames.copy()
+    swapped[4], swapped[5] = swapped[5], swapped[4]
+    report = check_animation(path, frames=swapped, fps=24)
+    assert not report["ok"] and any("order" in p for p in report["problems"])
+
+
+def test_check_animation_missing_file(tmp_path):
+    assert not check_animation(tmp_path / "nope.mp4")["ok"]
