@@ -87,6 +87,7 @@ The photo is shrunk to 960 px on its longer side first (`--max-side`), since our
 - `docs/figures/depth_cp3/`: the evaluation photos, the check figures, the stress tests and the integration check
 - `docs/figures/depth_cp4/`: raw vs refined with near/far checks on a portrait and a layered photo, the limitation figure, and the frozen settings. Made with `python scripts/depth_compare.py --photos data/input/segmentation_1.jpg data/input/coffee.jpg` (no torch needed)
 - `docs/figures/depth_cp5/`: the depth ablation on four scenes: the labeled before/after figure (`depth_ablation.png`), a bigger look at each scene, and every number (`ablation.md`). Made with `python scripts/depth_ablation.py` (no torch needed). The close-ups and probe points are in `data/labels/depth_ablation.json`
+- `docs/figures/depth_paper/`: the depth figure for the paper (`depth_refinement.png`, and `depth_refinement_small.png` for when the paper is short on space) and its numbers. Made with `python scripts/depth_paper_figure.py` (no torch needed)
 
 ## Using it from other modules
 
@@ -165,7 +166,7 @@ Depth Anything gives relative inverse depth (bigger = closer), so normalization 
 ## Tests
 
 ```
-python -m pytest tests/test_depth.py -v                              # 81 tests, a few seconds, no torch needed
+python -m pytest tests/test_depth.py -v                              # 84 tests, a few seconds, no torch needed
 RUN_DEPTH_MODEL_TESTS=1 python -m pytest tests/test_depth.py -v      # also the 2 real-model tests
 ```
 
@@ -187,4 +188,7 @@ RUN_DEPTH_MODEL_TESTS=1 python -m pytest tests/test_depth.py -v      # also the 
 - **CP5:**
   - the depth ablation on four scenes (guide 8.1): one labeled before/after figure, 18 near/far pairs (all correct before and after), and probe points where refinement helps or hurts (`docs/depth_cp5.md`)
   - runtime and hardware for the four photos, and the model configuration (frozen at CP4)
-- **Next (CP6):** final checks, the depth write-up and figures for the paper, and attribution.
+- **CP6:**
+  - the final sign-off: the final `main` checked against the CP3 real-model run that made `data/depth` (the saved depth, the model code, every photo, all tests, the figures and the pipeline) (`docs/depth_cp6.md`, with the record in `docs/depth_signoff.json`)
+  - the paper figure, and the depth text for the paper with the attribution and limitations (`docs/depth_cp6.md`)
+  - the pinned weights commit in `LICENSES_AND_CREDITS.md`
