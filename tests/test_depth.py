@@ -21,6 +21,11 @@ check levels and the command line defaults still match FROZEN_SETTINGS (and
 its copy in docs/figures/depth_cp4/settings.json), and that
 scripts/depth_compare.py runs and does the near/far checks.
 
+CP5 added tests for the depth ablation (scripts/depth_ablation.py): it makes
+the figure and every number on a small scene, skips boxes and probe points
+outside the photo, and the committed data/labels/depth_ablation.json only
+points inside its photos.
+
 Almost every test swaps the real model for a small fake one, so they run in a
 couple of seconds with no torch, no GPU and no downloads. The last test runs
 the real Depth Anything model on our photos; it is skipped unless you set
@@ -1062,6 +1067,89 @@ def test_comparison_script_makes_the_figures_and_checks_the_order(tmp_path, monk
         assert json.load(f) == json.loads(json.dumps(D.FROZEN_SETTINGS))
     with open(os.path.join(out, "checks.md")) as f:
         assert "wrong" in f.read()
+
+
+# ---------------------------------------------------------------- CP5: depth ablation
+
+def load_ablation_script():
+    """scripts/depth_ablation.py isn't part of a package, so load it from its path."""
+    path = os.path.join(ROOT, "scripts", "depth_ablation.py")
+    spec = importlib.util.spec_from_file_location("depth_ablation", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_ablation_script_makes_the_figure_and_the_numbers(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    save_scene_photo(folder, "scene.png")
+    h, w = 240, 320
+    labels = {"scene.png": [{"near": [w // 2, h // 2], "far": [12, 12], "note": "disk vs background"}]}
+    config = {"scene.png": {"role": "test scene", "closeups": [
+        {"box": [w // 2 - 70, h // 2 - 70, w // 2 + 70, h // 2 + 70], "label": "disk edge", "brighten": 2,
+         "probes": [{"xy": [w // 2, h // 2], "label": "disk", "effect": "helps"},
+                    {"xy": [w // 2 - 66, h // 2 - 66], "label": "background", "effect": "hurts", "size": 3}]}]}}
+    with open(os.path.join(folder, "labels.json"), "w") as f:
+        json.dump(labels, f)
+    with open(os.path.join(folder, "ablation.json"), "w") as f:
+        json.dump(config, f)
+    use_fake_forward(monkeypatch)
+    ablation = load_ablation_script()
+    out = os.path.join(folder, "out")
+    results = ablation.main(["--config", os.path.join(folder, "ablation.json"), "--labels", os.path.join(folder, "labels.json"),
+                             "--photo-dir", folder, "--cache-dir", os.path.join(folder, "no_cache"), "--out", out,
+                             "--max-side", "0", "--tile", "120"])
+    for name in ["depth_ablation.png", "scene_raw_vs_refined.png", "ablation.json", "ablation.md", "settings.json"]:
+        assert os.path.exists(os.path.join(out, name)), name
+    result = results["scene.png"]
+    assert result["near_far"] == {"pairs": 1, "before_ok": 1, "after_ok": 1}
+    probes = result["closeups"][0]["probes"]
+    assert [p["letter"] for p in probes] == ["a", "b"]
+    assert probes[1]["size"] == 3
+    # the disk is near and the background far, before and after refinement
+    assert probes[0]["before"] > probes[1]["before"] and probes[0]["after"] > probes[1]["after"]
+    with open(os.path.join(out, "ablation.md")) as f:
+        md = f.read()
+    assert "helps" in md and "hurts" in md and "disk vs background" in md
+    figure = cv2.imread(os.path.join(out, "depth_ablation.png"))
+    assert figure is not None and figure.shape[1] > 6 * 100      # photo, before, after + 3 close-up tiles
+    with open(os.path.join(out, "settings.json")) as f:
+        assert json.load(f) == json.loads(json.dumps(D.FROZEN_SETTINGS))
+
+
+def test_ablation_skips_boxes_and_probes_outside_the_photo():
+    ablation = load_ablation_script()
+    entry = {"closeups": [
+        {"box": [5000, 5000, 6000, 6000], "label": "outside"},
+        {"box": [10, 10, 100, 100], "label": "inside",
+         "probes": [{"xy": [50, 50], "label": "ok", "effect": "helps"},
+                    {"xy": [900, 900], "label": "outside", "effect": "hurts"}]}]}
+    closeups = ablation.scaled_closeups(entry, 1.0, (240, 320, 3))
+    assert len(closeups) == 1
+    assert [p["label"] for p in closeups[0]["probes"]] == ["ok"]
+
+
+def test_committed_ablation_labels_point_inside_their_photos():
+    path = os.path.join(ROOT, "data", "labels", "depth_ablation.json")
+    if not os.path.exists(path):
+        pytest.skip("no data/labels/depth_ablation.json")
+    with open(path) as f:
+        config = json.load(f)
+    assert len(config) >= 3                       # guide 8.1: at least three scenes
+    for name in config:
+        img = cv2.imread(os.path.join(ROOT, "data", "input", name))
+        assert img is not None, name
+        H, W = img.shape[:2]
+        effects = []
+        for c in config[name]["closeups"]:
+            x0, y0, x1, y1 = c["box"]
+            assert 0 <= x0 < x1 <= W and 0 <= y0 < y1 <= H, (name, c["box"])
+            for p in c.get("probes", []):
+                x, y = p["xy"]
+                assert x0 <= x < x1 and y0 <= y < y1, (name, p)      # each probe sits inside its close-up
+                assert p["effect"] in ("helps", "hurts"), (name, p)
+                effects.append(p["effect"])
+        assert "helps" in effects, name                              # every scene shows a place where it helps
 
 
 # ---------------------------------------------------------------- real model (opt-in)
