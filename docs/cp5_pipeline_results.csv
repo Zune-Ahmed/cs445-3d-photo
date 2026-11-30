@@ -1,0 +1,7 @@
+image,scene,width,height,frames,fps,hole_percent_before_fill,runtime_s,validation
+segmentation_1,portrait,212,320,73,24,1.35,3.04,PASS
+segmentation_2,portrait,320,210,73,24,1.09,2.96,PASS
+coffee,object,256,320,73,24,1.24,3.33,PASS
+cup,object,240,320,73,24,1.21,3.3,PASS
+landscape,landscape,320,240,73,24,1.77,2.57,PASS
+person,challenging,212,320,73,24,0.66,2.86,PASS

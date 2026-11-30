@@ -1,0 +1,10 @@
+image,method,width,height,shift,near_px,far_px,difference_px,near_far_ratio,holes,hole_percent,warp_ms
+person,Flat,213,320,16,16.0,16.0,0.0,1.0,5120,7.51,20.94
+person,Two-plane,213,320,16,16.0,3.2,12.8,5.0,4617,6.77,33.1
+person,Depth-layered,213,320,16,4.83,0.06,4.77,N/A,796,1.17,33.97
+coffee,Flat,256,320,16,16.0,16.0,0.0,1.0,5120,6.25,28.43
+coffee,Two-plane,256,320,16,16.0,3.2,12.8,5.0,3086,3.77,41.07
+coffee,Depth-layered,256,320,16,9.04,0.88,8.16,10.29,2773,3.39,41.26
+landscape,Flat,320,240,16,16.0,16.0,0.0,1.0,3840,5.0,25.19
+landscape,Two-plane,320,240,16,16.0,3.2,12.8,5.0,1237,1.61,43.3
+landscape,Depth-layered,320,240,16,15.56,0.0,15.56,N/A,3435,4.47,27.84
