@@ -3,12 +3,25 @@
     {
       "input": "input/segmentation_1.jpg",
       "focus_xy": [3440, 5000],
-      "grabcut_rect": [2440, 3200, 2000, 4270]
+      "grabcut_rect": [2440, 3200, 2000, 4270],
+      "zoom_boxes": [
+        {
+          "hat": [2800, 3380, 1300, 1000],
+          "boots": [2970, 6680, 800, 700]
+        }
+      ]
     },
     {
       "input": "input/segmentation_2.jpg",
       "focus_xy": [2650, 3200],
-      "grabcut_rect": [1380, 1700, 1930, 1944]
+      "grabcut_rect": [1380, 1700, 1930, 1944],
+      "zoom_boxes": [
+        {
+          "orange": [2620, 1700, 640, 560],
+          "hair": [1880, 2345, 460, 525],
+          "bag": [1375, 3325, 565, 305]
+        }
+      ]
     },
     {
       "input": "input/coffee.jpg",

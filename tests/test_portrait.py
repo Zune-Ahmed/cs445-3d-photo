@@ -8,6 +8,7 @@ from src.portrait import render_depth_aware_portrait, render_portrait
 import src.run_portrait_cp2 as cp2_module
 from src.run_portrait_cp2 import generate_cp2_results
 from src.segmentation import make_subject_alpha, validate_grabcut_rect
+import scripts.eval_cp5_portrait as cp5_portrait
 
 
 def make_synthetic_portrait(size=96):
@@ -478,3 +479,93 @@ def test_cp2_runner_saves_comparisons_and_reuses_cached_depth(tmp_path, monkeypa
     generate_cp2_results(config_path, output_dir, max_size=80)
     assert mask_rectangles[:-1] == [(10, 10, 60, 60)] * 3
     assert mask_rectangles[-1] is None
+
+
+def test_cp5_comparison_sheets_have_expected_layout():
+    rgb, depth, alpha, _ = make_depth_aware_scene(size=128)
+    baseline = render_portrait(rgb, depth, (64, 64), 0.35, alpha=alpha)
+    depth_low = render_depth_aware_portrait(
+        rgb, depth, (64, 64), 0.35, alpha
+    )
+    depth_high = render_depth_aware_portrait(
+        rgb, depth, (64, 64), 1.0, alpha
+    )
+
+    comparison = cp5_portrait.make_comparison(
+        rgb, alpha, depth, baseline, baseline, depth_low, depth_high
+    )
+    zoom = cp5_portrait.make_zoom_comparison(
+        rgb,
+        baseline,
+        depth_high,
+        (64, 64),
+        zoom_rect=(20, 20, 88, 88),
+    )
+
+    assert comparison.shape == (394, 2100, 3)
+    assert zoom.shape == (294, 1080, 3)
+    assert comparison.dtype == np.uint8
+    assert zoom.dtype == np.uint8
+
+
+def test_cp5_runner_writes_each_labeled_zoom_box(tmp_path, monkeypatch):
+    input_dir = tmp_path / "data" / "input"
+    input_dir.mkdir(parents=True)
+    rgb, depth, alpha, _ = make_depth_aware_scene(size=96)
+    for name in ("segmentation_1", "segmentation_2"):
+        assert cv2.imwrite(
+            str(input_dir / f"{name}.png"),
+            cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR),
+        )
+
+    config_path = tmp_path / "data" / "points.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "images": [
+                    {
+                        "input": "input/segmentation_1.png",
+                        "focus_xy": [48, 48],
+                        "zoom_boxes": [
+                            {
+                                "hat": [8, 8, 40, 40],
+                                "hair_strands": [30, 30, 24, 20],
+                            }
+                        ],
+                    },
+                    {
+                        "input": "input/segmentation_2.png",
+                        "focus_xy": [48, 48],
+                    },
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        cp5_portrait.depth_module,
+        "estimate_depth",
+        lambda image, photo_path=None, cache_dir=None: (
+            cv2.resize(depth, (image.shape[1], image.shape[0])),
+            {"source": "test"},
+        ),
+    )
+    monkeypatch.setattr(
+        cp5_portrait,
+        "make_subject_alpha",
+        lambda image, depth, focus, **kwargs: cv2.resize(
+            alpha, (image.shape[1], image.shape[0])
+        ),
+    )
+
+    figures_dir = tmp_path / "figures"
+    cp5_portrait.generate_cp5_portrait_results(
+        config_path,
+        tmp_path / "outputs",
+        figures_dir,
+        max_size=80,
+    )
+
+    assert (figures_dir / "segmentation_1_zoom_01_hat.png").is_file()
+    assert (figures_dir / "segmentation_1_zoom_02_hair_strands.png").is_file()
+    assert (figures_dir / "segmentation_2_zoom_01_focus_area.png").is_file()

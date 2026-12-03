@@ -1,0 +1,3 @@
+scene,shape,low_strength,high_strength,runtime_seconds
+segmentation_1,960x1440,0.35,1.0,8.339
+segmentation_2,1440x951,0.35,1.0,8.427
