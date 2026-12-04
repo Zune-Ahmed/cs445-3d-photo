@@ -275,14 +275,16 @@ def make_background_plate(rgb: np.ndarray, depth: np.ndarray, fg_mask: np.ndarra
 
 
 def render_background_view(plate_rgb: np.ndarray, plate_depth: np.ndarray,
-                           shift: tuple[float, float]) -> np.ndarray:
+                           shift: tuple[float, float], fallback: str = "telea") -> np.ndarray:
     from src.parallax import render_parallax_frame
 
     _check_rgb(plate_rgb, "plate_rgb")
+    if fallback not in ("propagate", "telea"):
+        raise ValueError(f"fallback must be 'propagate' or 'telea', got {fallback!r}")
     no_subject = np.zeros(plate_depth.shape, dtype=np.float32)
     view, holes = render_parallax_frame(plate_rgb, plate_depth, no_subject, shift)
     if holes.any():
-        view = fill_propagate(view, holes)
+        view = fill_propagate(view, holes) if fallback == "propagate" else fill_opencv(view, holes)
     return view
 
 
