@@ -1,0 +1,17 @@
+scene,kind,max_shift_px,holes_before_mean_pct,holes_before_max_pct,revealed_mean_pct,out_of_frame_mean_pct,stray_px_per_frame,remaining_after_fill_px,video_ok
+can_on_cup,Scored (truth known),12,0.63,1.2,0.17,0.46,57.8,0,True
+can_on_cup,Scored (truth known),24,1.49,2.72,0.5,0.99,194.9,0,True
+can_closet,Occlusion, own photo,12,0.41,0.85,0.12,0.29,46.2,0,True
+can_closet,Occlusion, own photo,24,0.97,1.93,0.34,0.63,152.8,0,True
+segmentation_1,Portrait A,12,0.65,1.37,0.25,0.41,71.4,0,True
+segmentation_1,Portrait A,24,1.52,3.04,0.65,0.87,209.1,0,True
+segmentation_2,Portrait B,12,0.5,1.12,0.19,0.3,47.1,0,True
+segmentation_2,Portrait B,24,1.37,2.81,0.69,0.69,254.4,0,True
+coffee,Object A,12,0.57,1.16,0.06,0.51,9.9,0,True
+coffee,Object A,24,1.29,2.54,0.21,1.08,73.2,0,True
+cup,Object B,12,0.57,1.05,0.12,0.46,45.2,0,True
+cup,Object B,24,1.29,2.3,0.3,0.99,118.5,0,True
+landscape,Landscape,12,0.88,1.72,0.43,0.45,194.6,0,True
+landscape,Landscape,24,2.08,3.85,1.16,0.92,719.1,0,True
+person,Challenging,12,0.31,0.91,0.07,0.24,8.5,0,True
+person,Challenging,24,0.82,2.09,0.3,0.52,90.8,0,True

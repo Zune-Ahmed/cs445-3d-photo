@@ -1,0 +1,65 @@
+scene,kind,max_shift_px,method,mae_in_disocclusion,frame_to_frame_change,unfilled_px_after,ms_per_frame
+can_on_cup,Scored (truth known),12,cv2 Telea,31.41,2.42,0,7.3
+can_on_cup,Scored (truth known),12,Team propagate,32.26,3.0,0,95.7
+can_on_cup,Scored (truth known),12,Background-first,9.63,1.72,0,198.8
+can_on_cup,Scored (truth known),12,Background-first + cleanup,7.97,1.72,0,202.2
+can_on_cup,Scored (truth known),24,cv2 Telea,31.95,3.76,0,10.0
+can_on_cup,Scored (truth known),24,Team propagate,32.46,5.13,0,190.6
+can_on_cup,Scored (truth known),24,Background-first,12.04,2.24,0,215.9
+can_on_cup,Scored (truth known),24,Background-first + cleanup,9.57,2.24,0,219.1
+can_closet,Occlusion, own photo,12,cv2 Telea,,2.83,0,6.6
+can_closet,Occlusion, own photo,12,Team propagate,,3.01,0,98.8
+can_closet,Occlusion, own photo,12,Background-first,,0.89,0,216.0
+can_closet,Occlusion, own photo,12,Background-first + cleanup,,0.89,0,219.0
+can_closet,Occlusion, own photo,24,cv2 Telea,,3.99,0,8.0
+can_closet,Occlusion, own photo,24,Team propagate,,4.12,0,180.2
+can_closet,Occlusion, own photo,24,Background-first,,1.2,0,191.4
+can_closet,Occlusion, own photo,24,Background-first + cleanup,,1.2,0,194.5
+segmentation_1,Portrait A,12,cv2 Telea,,4.99,0,6.7
+segmentation_1,Portrait A,12,Team propagate,,8.01,0,84.5
+segmentation_1,Portrait A,12,Background-first,,1.44,0,158.9
+segmentation_1,Portrait A,12,Background-first + cleanup,,1.44,0,161.6
+segmentation_1,Portrait A,24,cv2 Telea,,7.91,0,9.1
+segmentation_1,Portrait A,24,Team propagate,,11.69,0,169.5
+segmentation_1,Portrait A,24,Background-first,,1.98,0,159.1
+segmentation_1,Portrait A,24,Background-first + cleanup,,1.98,0,162.2
+segmentation_2,Portrait B,12,cv2 Telea,,3.48,0,6.5
+segmentation_2,Portrait B,12,Team propagate,,4.66,0,60.6
+segmentation_2,Portrait B,12,Background-first,,3.24,0,168.3
+segmentation_2,Portrait B,12,Background-first + cleanup,,3.24,0,170.9
+segmentation_2,Portrait B,24,cv2 Telea,,6.28,0,10.3
+segmentation_2,Portrait B,24,Team propagate,,7.93,0,116.8
+segmentation_2,Portrait B,24,Background-first,,6.07,0,175.0
+segmentation_2,Portrait B,24,Background-first + cleanup,,6.07,0,177.9
+coffee,Object A,12,cv2 Telea,,2.76,0,7.7
+coffee,Object A,12,Team propagate,,4.38,0,98.7
+coffee,Object A,12,Background-first,,2.54,0,225.0
+coffee,Object A,12,Background-first + cleanup,,2.54,0,228.2
+coffee,Object A,24,cv2 Telea,,4.74,0,9.2
+coffee,Object A,24,Team propagate,,8.86,0,195.7
+coffee,Object A,24,Background-first,,4.11,0,225.2
+coffee,Object A,24,Background-first + cleanup,,4.11,0,228.5
+cup,Object B,12,cv2 Telea,,2.35,0,7.3
+cup,Object B,12,Team propagate,,2.78,0,92.4
+cup,Object B,12,Background-first,,2.29,0,211.9
+cup,Object B,12,Background-first + cleanup,,2.29,0,214.8
+cup,Object B,24,cv2 Telea,,3.13,0,8.7
+cup,Object B,24,Team propagate,,4.15,0,183.5
+cup,Object B,24,Background-first,,3.0,0,208.8
+cup,Object B,24,Background-first + cleanup,,3.0,0,211.8
+landscape,Landscape,12,cv2 Telea,,6.5,0,9.6
+landscape,Landscape,12,Team propagate,,8.73,0,81.6
+landscape,Landscape,12,Background-first,,6.5,0,166.6
+landscape,Landscape,12,Background-first + cleanup,,6.5,0,170.0
+landscape,Landscape,24,cv2 Telea,,9.69,0,14.4
+landscape,Landscape,24,Team propagate,,11.6,0,162.6
+landscape,Landscape,24,Background-first,,9.69,0,172.0
+landscape,Landscape,24,Background-first + cleanup,,9.69,0,175.8
+person,Challenging,12,cv2 Telea,,3.13,0,5.2
+person,Challenging,12,Team propagate,,5.09,0,48.8
+person,Challenging,12,Background-first,,0.74,0,190.0
+person,Challenging,12,Background-first + cleanup,,0.74,0,192.4
+person,Challenging,24,cv2 Telea,,8.57,0,7.2
+person,Challenging,24,Team propagate,,11.0,0,98.5
+person,Challenging,24,Background-first,,0.84,0,183.2
+person,Challenging,24,Background-first + cleanup,,0.84,0,186.0

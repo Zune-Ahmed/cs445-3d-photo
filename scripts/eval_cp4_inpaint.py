@@ -98,7 +98,11 @@ def overlay(warped, dis, outside):
     return vis
 
 
-def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, out_root: Path) -> dict:
+def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, out_root: Path,
+              methods=None, video_grid=None, team_default=None, keep: dict | None = None) -> dict:
+    methods = METHODS if methods is None else methods
+    video_grid = VIDEO_GRID if video_grid is None else video_grid
+    team_default = TEAM_DEFAULT if team_default is None else team_default
     rgb, depth, alpha = sc["rgb"], sc["depth"], sc["alpha"]
     out_dir = out_root / f"{name}_shift{max_shift:g}"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -108,9 +112,9 @@ def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, 
     plate_ms = (time.perf_counter() - t) * 1000
 
     shifts = make_camera_shifts(n_frames, max_shift)
-    frames = {m: [] for m, _ in METHODS}
-    timing = {m: [] for m, _ in METHODS}
-    errs = {m: [] for m, _ in METHODS}
+    frames = {m: [] for m, _ in methods}
+    timing = {m: [] for m, _ in methods}
+    errs = {m: [] for m, _ in methods}
     dis_masks, out_masks, raw_masks, truths, stray_px = [], [], [], [], []
     for shift in shifts:
         warped, holes = render_parallax_frame(rgb, depth, alpha, shift)
@@ -129,9 +133,8 @@ def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, 
             scored = scored_dis & ~bg_holes
             truth = warped.copy()
             truth[revealed] = bg_view[revealed]
-            stray_px.append(int((revealed & ~holes).sum()))
 
-        for m, kw in METHODS:
+        for m, kw in methods:
             if kw is None:
                 continue
             t = time.perf_counter()
@@ -144,6 +147,7 @@ def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, 
                 if e is not None:
                     errs[m].append(e)
 
+        stray_px.append(int((clean_hole_mask(holes, grow=0) & ~holes).sum()))
         dis, outside = split_holes(holes, depth, shift)
         frames["No fill"].append(overlay(warped, dis, outside))
         raw_masks.append(holes)
@@ -152,7 +156,7 @@ def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, 
         truths.append(truth)
 
     summary = {}
-    for m, kw in METHODS:
+    for m, kw in methods:
         if kw is None:
             continue
         steps = []
@@ -167,7 +171,9 @@ def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, 
             "unfilled_px_after": int(sum(fc["unfilled_hole_px"])),
             "ms_per_frame": round(float(np.mean(timing[m])), 1),
         }
-    summary["Background-first"]["one_time_plate_ms"] = round(plate_ms, 1)
+    for m in summary:
+        if m.startswith("Background-first"):
+            summary[m]["one_time_plate_ms"] = round(plate_ms, 1)
 
     hole_stats = {
         "raw_hole_frac_mean": round(float(np.mean([h.mean() for h in raw_masks])), 5),
@@ -188,7 +194,7 @@ def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, 
         return f"{m} (MAE {e})" if e is not None else m
 
     panels = [(f"Holes dx={shifts[k][0]:.1f}: magenta revealed, cyan out-of-frame", frames["No fill"][k])]
-    panels += [(tag(m), frames[m][k]) for m, kw in METHODS if kw is not None]
+    panels += [(tag(m), frames[m][k]) for m, kw in methods if kw is not None]
     if truth is not None:
         panels.append(("Ground truth", truth))
     write_rgb(out_dir / "inpaint_comparison.png", grid(panels, cols=4))
@@ -198,19 +204,21 @@ def run_scene(name: str, sc: dict, max_shift: float, n_frames: int, fps: float, 
     def crop(img):
         return cv2.resize(img[y0:y1, x0:x1], None, fx=3, fy=3, interpolation=cv2.INTER_NEAREST)
 
-    zp = [(m, crop(frames[m][k])) for m, _ in METHODS]
+    zp = [(m, crop(frames[m][k])) for m, _ in methods]
     if truth is not None:
         zp.append(("Ground truth", crop(truth)))
     write_rgb(out_dir / "inpaint_comparison_zoom.png", grid(zp, cols=4))
+    if keep is not None:
+        keep["crops"] = dict(zp)
     write_rgb(out_dir / "holes_before.png", frames["No fill"][k])
-    write_rgb(out_dir / "holes_after.png", frames[TEAM_DEFAULT][k])
+    write_rgb(out_dir / "holes_after.png", frames[team_default][k])
     write_rgb(out_dir / "background_plate.png", plate)
 
-    video = export_animation(frames[TEAM_DEFAULT], out_dir / "parallax_team_default.mp4", fps=fps)
-    gframes = [cv2.resize(grid([(m, frames[m][i]) for m in VIDEO_GRID], cols=4, pad=4), None, fx=0.6, fy=0.6,
+    video = export_animation(frames[team_default], out_dir / "parallax_team_default.mp4", fps=fps)
+    gframes = [cv2.resize(grid([(m, frames[m][i]) for m in video_grid], cols=4, pad=4), None, fx=0.6, fy=0.6,
                           interpolation=cv2.INTER_AREA) for i in range(len(shifts))]
     gvideo = export_animation(gframes, out_dir / "parallax_methods.mp4", fps=fps)
-    va = check_animation(video, frames=frames[TEAM_DEFAULT], fps=fps)
+    va = check_animation(video, frames=frames[team_default], fps=fps)
 
     result = {"scene": name, "note": sc["note"], "max_shift_px": max_shift, "frames": n_frames, "fps": fps,
               "camera_path": "parallax.make_camera_shifts", "depth": "depth.estimate_depth (data/depth cache)",

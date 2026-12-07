@@ -284,3 +284,13 @@ def test_fill_frame_cleanup_and_errors():
         fill_frame(warped, holes, depth, shift, method="propagate_depth")
     with pytest.raises(ValueError):
         fill_frame(warped, holes, depth, shift, method="magic")
+
+
+def test_background_view_fallback_options():
+    rgb, _, depth, fg = two_plane_scene()
+    plate, plate_depth, _ = make_background_plate(rgb, depth, fg)
+    for fb in ("telea", "propagate"):
+        view = render_background_view(plate, plate_depth, (15.5, 0), fallback=fb)
+        assert view.shape == rgb.shape and not (view == 0).all(-1).any()
+    with pytest.raises(ValueError):
+        render_background_view(plate, plate_depth, (15.5, 0), fallback="magic")
