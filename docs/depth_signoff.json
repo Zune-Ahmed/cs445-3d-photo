@@ -1,0 +1,300 @@
+{
+  "date": "2026-11-30",
+  "machine": {
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "opencv": "5.0.0",
+    "cpus": 4,
+    "gpu": null,
+    "torch": "not installed",
+    "internet": false
+  },
+  "main_zip": "cs445-3d-photo-main (1)-3bcc2c36.zip",
+  "real_model_run": {
+    "when": "2026-11-16, Colab CPU runtime (CP3)",
+    "torch": "2.14.1+cpu",
+    "gpu": false,
+    "pinned_revision_requested": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+    "photos": {
+      "can_closet.jpg": {
+        "model_seconds_with_mirror": 17.89,
+        "same_result_twice_max_diff": 0.0,
+        "saved_vs_model_max_diff": 7.271766662597656e-06,
+        "device": "cpu"
+      },
+      "coffee.jpg": {
+        "model_seconds_with_mirror": 7.09,
+        "same_result_twice_max_diff": 0.0,
+        "saved_vs_model_max_diff": 6.139278411865234e-06,
+        "device": "cpu"
+      },
+      "cup.jpg": {
+        "model_seconds_with_mirror": 9.17,
+        "same_result_twice_max_diff": 0.0,
+        "saved_vs_model_max_diff": 7.867813110351562e-06,
+        "device": "cpu"
+      },
+      "landscape.jpg": {
+        "model_seconds_with_mirror": 8.29,
+        "same_result_twice_max_diff": 0.0,
+        "saved_vs_model_max_diff": 5.662441253662109e-06,
+        "device": "cpu"
+      },
+      "person.jpg": {
+        "model_seconds_with_mirror": 9.73,
+        "same_result_twice_max_diff": 0.0,
+        "saved_vs_model_max_diff": 4.76837158203125e-06,
+        "device": "cpu"
+      },
+      "segmentation_1.jpg": {
+        "model_seconds_with_mirror": 9.68,
+        "same_result_twice_max_diff": 0.0,
+        "saved_vs_model_max_diff": 1.1622905731201172e-05,
+        "device": "cpu"
+      },
+      "segmentation_2.jpg": {
+        "model_seconds_with_mirror": 10.06,
+        "same_result_twice_max_diff": 0.0,
+        "saved_vs_model_max_diff": 6.0498714447021484e-06,
+        "device": "cpu"
+      }
+    }
+  },
+  "saved_depth_vs_real_run": {
+    "can_closet_raw.json": "differs only in /model/weights_commit",
+    "can_closet_raw16.png": "byte-identical",
+    "coffee_raw.json": "differs only in /model/weights_commit",
+    "coffee_raw16.png": "byte-identical",
+    "cup_raw.json": "differs only in /model/weights_commit",
+    "cup_raw16.png": "byte-identical",
+    "landscape_raw.json": "differs only in /model/weights_commit",
+    "landscape_raw16.png": "byte-identical",
+    "person_raw.json": "differs only in /model/weights_commit",
+    "person_raw16.png": "byte-identical",
+    "segmentation_1_raw.json": "differs only in /model/weights_commit",
+    "segmentation_1_raw16.png": "byte-identical",
+    "segmentation_2_raw.json": "differs only in /model/weights_commit",
+    "segmentation_2_raw16.png": "byte-identical"
+  },
+  "model_code_since_real_run": {
+    "MODEL_ID": "unchanged",
+    "MODEL_REVISION": "unchanged",
+    "USE_TTA": "unchanged",
+    "load_model": "unchanged",
+    "_forward_once": "unchanged",
+    "predict_raw_lowres": "unchanged",
+    "upsample_raw": "unchanged",
+    "predict_raw": "unchanged",
+    "get_raw": "unchanged",
+    "cache_paths": "unchanged",
+    "save_raw_cache": "unchanged",
+    "load_raw_cache": "unchanged"
+  },
+  "other_changes_since_real_run": [
+    "FROZEN_SETTINGS (new)",
+    "FULL_DETAIL (new)",
+    "INTERFACE_VERSION (new)",
+    "LOW_DETAIL (new)",
+    "_is_commit_hash (new)",
+    "_one_photo",
+    "depth_from_raw",
+    "estimate_depth",
+    "instability_warning (new)",
+    "model_info",
+    "photo_detail (new)"
+  ],
+  "photos": [
+    {
+      "photo": "can_closet.jpg",
+      "working_size": [
+        720,
+        960
+      ],
+      "sha1_matches": true,
+      "source": "cache",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "flipped": false,
+      "flat_contrast": 1.0,
+      "warnings": [],
+      "interface_version": "cp4-2026-11-20"
+    },
+    {
+      "photo": "coffee.jpg",
+      "working_size": [
+        768,
+        960
+      ],
+      "sha1_matches": true,
+      "source": "cache",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "flipped": false,
+      "flat_contrast": 1.0,
+      "warnings": [],
+      "interface_version": "cp4-2026-11-20"
+    },
+    {
+      "photo": "cup.jpg",
+      "working_size": [
+        720,
+        960
+      ],
+      "sha1_matches": true,
+      "source": "cache",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "flipped": false,
+      "flat_contrast": 1.0,
+      "warnings": [],
+      "interface_version": "cp4-2026-11-20"
+    },
+    {
+      "photo": "landscape.jpg",
+      "working_size": [
+        960,
+        720
+      ],
+      "sha1_matches": true,
+      "source": "cache",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "flipped": false,
+      "flat_contrast": 1.0,
+      "warnings": [
+        "18% of the depth changed by more than 5% of its range when the photo was mirrored, so the model is unsure about those parts"
+      ],
+      "interface_version": "cp4-2026-11-20"
+    },
+    {
+      "photo": "person.jpg",
+      "working_size": [
+        640,
+        960
+      ],
+      "sha1_matches": true,
+      "source": "cache",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "flipped": false,
+      "flat_contrast": 1.0,
+      "warnings": [],
+      "interface_version": "cp4-2026-11-20"
+    },
+    {
+      "photo": "segmentation_1.jpg",
+      "working_size": [
+        640,
+        960
+      ],
+      "sha1_matches": true,
+      "source": "cache",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "flipped": false,
+      "flat_contrast": 1.0,
+      "warnings": [],
+      "interface_version": "cp4-2026-11-20"
+    },
+    {
+      "photo": "segmentation_2.jpg",
+      "working_size": [
+        960,
+        634
+      ],
+      "sha1_matches": true,
+      "source": "cache",
+      "weights_commit": "5426e4f0f36572d16453bbda7a8389317b1bef99",
+      "flipped": false,
+      "flat_contrast": 1.0,
+      "warnings": [
+        "9% of the depth changed by more than 5% of its range when the photo was mirrored, so the model is unsure about those parts"
+      ],
+      "interface_version": "cp4-2026-11-20"
+    }
+  ],
+  "tests_all": "passed 189, failed 0, skipped 2 in 11.2 s",
+  "tests_real_model_on_saved_output": "passed 2, failed 0, skipped 0 in 8.7 s",
+  "near_far_pairs_in_labels": 18,
+  "figures": [
+    {
+      "figure": "docs/figures/depth_cp4/coffee_raw_vs_refined.png",
+      "result": "byte-identical"
+    },
+    {
+      "figure": "docs/figures/depth_cp4/segmentation_1_limitation.png",
+      "result": "byte-identical"
+    },
+    {
+      "figure": "docs/figures/depth_cp4/segmentation_1_raw_vs_refined.png",
+      "result": "byte-identical"
+    },
+    {
+      "figure": "docs/figures/depth_cp5/coffee_raw_vs_refined.png",
+      "result": "byte-identical"
+    },
+    {
+      "figure": "docs/figures/depth_cp5/depth_ablation.png",
+      "result": "byte-identical"
+    },
+    {
+      "figure": "docs/figures/depth_cp5/landscape_raw_vs_refined.png",
+      "result": "byte-identical"
+    },
+    {
+      "figure": "docs/figures/depth_cp5/person_raw_vs_refined.png",
+      "result": "byte-identical"
+    },
+    {
+      "figure": "docs/figures/depth_cp5/segmentation_1_raw_vs_refined.png",
+      "result": "byte-identical"
+    }
+  ],
+  "cli_from_saved_depth": {
+    "returncode": 0,
+    "photos_written": 7,
+    "near_far_lines": [
+      "coffee: 768x960, percentile (clipped 2.0% far, 2.0% near), edge alignment 0.90 -> 0.94 bilateral / 0.91 guided, near/far 6/6 correct, from cache",
+      "landscape: 960x720, percentile (clipped 0.0% far, 2.0% near), edge alignment 0.90 -> 0.96 bilateral / 0.89 guided, near/far 3/3 correct, from cache",
+      "person: 640x960, percentile (clipped 2.0% far, 2.0% near), edge alignment 0.80 -> 0.77 bilateral / 0.76 guided, near/far 4/4 correct, from cache",
+      "segmentation_1: 640x960, percentile (clipped 0.0% far, 2.0% near), edge alignment 0.99 -> 0.98 bilateral / 0.93 guided, near/far 5/5 correct, from cache"
+    ]
+  },
+  "pipeline_with_saved_depth": [
+    {
+      "photo": "coffee.jpg",
+      "command": "python -m src.main --input data/input/coffee.jpg --out <folder> --focus 538 800",
+      "returncode": 0,
+      "seconds": 5.5,
+      "video_frames": 17,
+      "fps": 12.0,
+      "metadata_frames": 17,
+      "files": [
+        "alpha.png",
+        "comparison.png",
+        "depth.png",
+        "frames",
+        "holes",
+        "metadata.json",
+        "original.png",
+        "parallax.mp4",
+        "portrait.png"
+      ]
+    },
+    {
+      "photo": "person.jpg",
+      "command": "python -m src.main --input data/input/person.jpg --out <folder> --focus 768 608",
+      "returncode": 0,
+      "seconds": 4.3,
+      "video_frames": 17,
+      "fps": 12.0,
+      "metadata_frames": 17,
+      "files": [
+        "alpha.png",
+        "comparison.png",
+        "depth.png",
+        "frames",
+        "holes",
+        "metadata.json",
+        "original.png",
+        "parallax.mp4",
+        "portrait.png"
+      ]
+    }
+  ],
+  "problems": []
+}

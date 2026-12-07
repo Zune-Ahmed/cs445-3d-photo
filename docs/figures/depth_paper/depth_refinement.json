@@ -1,0 +1,112 @@
+{
+  "figure": "docs/figures/depth_paper/depth_refinement.png",
+  "size_inches": [
+    6.5,
+    3.58
+  ],
+  "small_figure": "docs/figures/depth_paper/depth_refinement_small.png",
+  "small_size_inches": [
+    6.5,
+    1.94
+  ],
+  "small_panels": [
+    "b",
+    "c"
+  ],
+  "dpi": 300,
+  "interface_version": "cp4-2026-11-20",
+  "panels": [
+    {
+      "letter": "a",
+      "title": "Mug handle against the wall: helps",
+      "photo": "coffee.jpg",
+      "closeup": "mug handle",
+      "square_box_working_px": [
+        515,
+        332,
+        615,
+        432
+      ],
+      "probes": [
+        {
+          "label": "top of the handle",
+          "effect": "helps",
+          "raw": 0.203,
+          "refined": 0.446
+        },
+        {
+          "label": "wall seen through the handle",
+          "effect": "helps",
+          "raw": 0.426,
+          "refined": 0.129
+        }
+      ]
+    },
+    {
+      "letter": "b",
+      "title": "Pine branches against the sky: helps",
+      "photo": "landscape.jpg",
+      "closeup": "pine top against the sky",
+      "square_box_working_px": [
+        595,
+        300,
+        695,
+        400
+      ],
+      "probes": [
+        {
+          "label": "sky between the branches",
+          "effect": "helps",
+          "raw": 0.652,
+          "refined": 0.109
+        }
+      ]
+    },
+    {
+      "letter": "c",
+      "title": "Hat brim and crown against a pale sky: hurts",
+      "photo": "segmentation_1.jpg",
+      "closeup": "hat brim and crown against the pale sky",
+      "square_box_working_px": [
+        380,
+        388,
+        460,
+        468
+      ],
+      "probes": [
+        {
+          "label": "right brim edge",
+          "effect": "hurts",
+          "raw": 0.56,
+          "refined": 0.267
+        },
+        {
+          "label": "top of the crown",
+          "effect": "hurts",
+          "raw": 0.642,
+          "refined": 0.273
+        }
+      ]
+    },
+    {
+      "letter": "d",
+      "title": "Dark tree against a dark slope: hurts",
+      "photo": "landscape.jpg",
+      "closeup": "dark tree against the shadowed slope",
+      "square_box_working_px": [
+        680,
+        520,
+        780,
+        620
+      ],
+      "probes": [
+        {
+          "label": "edge of the dark tree",
+          "effect": "hurts",
+          "raw": 0.848,
+          "refined": 0.655
+        }
+      ]
+    }
+  ]
+}

@@ -26,6 +26,11 @@ the figure and every number on a small scene, skips boxes and probe points
 outside the photo, and the committed data/labels/depth_ablation.json only
 points inside its photos.
 
+CP6 added tests for the paper figure (scripts/depth_paper_figure.py): it makes
+both figures and their numbers on a small scene (the same numbers as the
+ablation), its squares stay inside the photo, and its panels match close-ups
+in data/labels/depth_ablation.json.
+
 Almost every test swaps the real model for a small fake one, so they run in a
 couple of seconds with no torch, no GPU and no downloads. The last test runs
 the real Depth Anything model on our photos; it is skipped unless you set
@@ -1150,6 +1155,107 @@ def test_committed_ablation_labels_point_inside_their_photos():
                 assert p["effect"] in ("helps", "hurts"), (name, p)
                 effects.append(p["effect"])
         assert "helps" in effects, name                              # every scene shows a place where it helps
+
+
+# ---------------------------------------------------------------- CP6: paper figure
+
+def load_paper_figure_script():
+    """scripts/depth_paper_figure.py isn't part of a package, so load it from its path."""
+    pytest.importorskip("matplotlib")
+    path = os.path.join(ROOT, "scripts", "depth_paper_figure.py")
+    spec = importlib.util.spec_from_file_location("depth_paper_figure", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_paper_figure_script_makes_both_figures_and_the_numbers(tmp_path, monkeypatch):
+    folder = str(tmp_path)
+    photo = save_scene_photo(folder, "scene.png")
+    h, w = 240, 320
+    config = {"scene.png": {"role": "test scene", "closeups": [
+        {"box": [w // 2 - 70, h // 2 - 50, w // 2 + 70, h // 2 + 50], "label": "disk edge",
+         "probes": [{"xy": [w // 2, h // 2], "label": "disk", "effect": "helps"},
+                    {"xy": [w // 2 - 66, h // 2 - 46], "label": "background", "effect": "hurts"}]},
+        {"box": [0, 0, 60, 60], "label": "dark corner", "brighten": 3,
+         "probes": [{"xy": [10, 10], "label": "corner", "effect": "hurts"}]}]}}
+    with open(os.path.join(folder, "ablation.json"), "w") as f:
+        json.dump(config, f)
+    use_fake_forward(monkeypatch)
+    paper = load_paper_figure_script()
+    monkeypatch.setattr(paper, "PANELS", [
+        {"photo": "scene.png", "closeup": "disk edge", "title": "Disk edge: helps", "zoom": 1.5},
+        {"photo": "scene.png", "closeup": "dark corner", "title": "Dark corner: hurts", "zoom": 1.0},
+        {"photo": "scene.png", "closeup": "disk edge", "title": "Disk edge again: helps", "zoom": 1.0}])
+    monkeypatch.setattr(paper, "SMALL", [0, 1])
+    out = os.path.join(folder, "out")
+    record = paper.main(["--config", os.path.join(folder, "ablation.json"), "--photo-dir", folder,
+                         "--cache-dir", os.path.join(folder, "no_cache"), "--out", out, "--max-side", "0"])
+    for name in ["depth_refinement.png", "depth_refinement_small.png", "depth_refinement.json"]:
+        assert os.path.exists(os.path.join(out, name)), name
+    big = cv2.imread(os.path.join(out, "depth_refinement.png"))
+    small = cv2.imread(os.path.join(out, "depth_refinement_small.png"))
+    assert big.shape[1] == 1950 and small.shape[1] == 1950          # 6.5 in wide at 300 dpi
+    assert small.shape[0] < big.shape[0]                             # one row of panels instead of two
+    assert [p["letter"] for p in record["panels"]] == ["a", "b", "c"]
+    assert record["small_panels"] == ["a", "b"]
+    disk = record["panels"][0]["probes"]
+    assert [p["effect"] for p in disk] == ["helps", "hurts"]
+    # the disk is near and the background far, before and after refinement
+    assert disk[0]["raw"] > disk[1]["raw"] and disk[0]["refined"] > disk[1]["refined"]
+    # the numbers are the ablation's own numbers for the same close-up
+    ablation = load_ablation_script()
+    rgb, scale = D.load_photo(photo, 0)
+    raw, info = D.estimate_depth(rgb, photo_path=photo, method="none")
+    refined = D.refine_depth(rgb, raw)
+    closeup = ablation.scaled_closeups(config["scene.png"], scale, rgb.shape)[0]
+    same = ablation.measure_closeup(rgb, raw, refined, closeup)["probes"]
+    assert [p["before"] for p in same] == [p["raw"] for p in disk]
+    assert [p["after"] for p in same] == [p["refined"] for p in disk]
+
+
+def test_paper_figure_squares_stay_inside_the_photo():
+    paper = load_paper_figure_script()
+    shape = (240, 320, 3)
+    H, W = shape[:2]
+    assert paper.square_box((10, 20, 110, 80), [], 1.0, shape) == (10, 0, 110, 100)
+    cases = [((300, 220, 320, 240), [], 1.0),          # bottom-right corner
+             ((0, 0, 400, 300), [], 1.0),              # bigger than the photo
+             ((100, 100, 160, 160), [{"xy": (150, 110)}], 2.0),
+             ((0, 0, 50, 50), [{"xy": (2, 2)}], 1.5)]
+    for box, probes, zoom in cases:
+        x0, y0, x1, y1 = paper.square_box(box, probes, zoom, shape)
+        assert 0 <= x0 < x1 <= W and 0 <= y0 < y1 <= H, (box, zoom)
+        assert x1 - x0 == y1 - y0, (box, zoom)
+        for p in probes:
+            assert x0 <= p["xy"][0] < x1 and y0 <= p["xy"][1] < y1, (box, zoom)
+    # zoom 2 shows half the side, centered on the probe point
+    assert paper.square_box((100, 100, 160, 160), [{"xy": (150, 110)}], 2.0, shape) == (135, 95, 165, 125)
+
+
+def test_paper_figure_panels_match_the_ablation_labels():
+    path = os.path.join(ROOT, "data", "labels", "depth_ablation.json")
+    if not os.path.exists(path):
+        pytest.skip("no data/labels/depth_ablation.json")
+    paper = load_paper_figure_script()
+    with open(path) as f:
+        config = json.load(f)
+    words = []
+    for spec in paper.PANELS:
+        labels = [c["label"] for c in config[spec["photo"]]["closeups"]]
+        assert spec["closeup"] in labels, spec
+        closeup = config[spec["photo"]]["closeups"][labels.index(spec["closeup"])]
+        word = spec["title"].rsplit(":", 1)[1].strip()       # each title ends with "helps" or "hurts"
+        assert word in ("helps", "hurts"), spec
+        for p in closeup["probes"]:
+            assert p["effect"] == word, (spec, p)            # the title matches the panel's rings
+        words.append(word)
+    assert "helps" in words and "hurts" in words
+    small = []
+    for i in paper.SMALL:
+        assert 0 <= i < len(paper.PANELS)
+        small.append(words[i])
+    assert sorted(small) == ["helps", "hurts"]               # the small figure keeps one of each
 
 
 # ---------------------------------------------------------------- real model (opt-in)

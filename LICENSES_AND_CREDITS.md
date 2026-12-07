@@ -28,7 +28,7 @@ Additional dependencies will be documented as they are introduced.
 
 ### Depth Anything V2 Small (used in `src/depth.py`)
 
-- Model name and version: Depth Anything V2, Small (ViT-S), Hugging Face checkpoint `depth-anything/Depth-Anything-V2-Small-hf`. The exact weights commit is saved in every run's `depth_meta.json` (`weights_commit`) and can be pinned with `MODEL_REVISION` in `src/depth.py`.
+- Model name and version: Depth Anything V2, Small (ViT-S), Hugging Face checkpoint `depth-anything/Depth-Anything-V2-Small-hf`, with the weights pinned to commit `5426e4f0f36572d16453bbda7a8389317b1bef99` (`MODEL_REVISION` in `src/depth.py`). Every depth report records it (`weights_commit`), and the saved depth in `data/depth` was made with it.
 - Original repository: https://github.com/DepthAnything/Depth-Anything-V2
 - License: Apache-2.0. This covers the Small model only; the Base and Large models are CC-BY-NC-4.0, so we do not use them.
 - Citation: Lihe Yang, Bingyi Kang, Zilong Huang, Zhen Zhao, Xiaogang Xu, Jiashi Feng, Hengshuang Zhao. "Depth Anything V2." NeurIPS 2024. arXiv:2406.09414.
