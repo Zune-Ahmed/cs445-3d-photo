@@ -1,0 +1,78 @@
+{
+  "checkpoint": "CP6",
+  "member": "Zunaid Ahmed",
+  "area": "parallax and pipeline integration",
+  "checked_base_commit": "7a99488",
+  "full_tests": {
+    "passed": 198,
+    "skipped": 2,
+    "failed": 0,
+    "skipped_reason": "Two real depth-model tests require RUN_DEPTH_MODEL_TESTS=1"
+  },
+  "pipeline_scenes": [
+    {
+      "image": "segmentation_1",
+      "frames": 73,
+      "fps": 24,
+      "hole_percent_before_fill": 1.35,
+      "validation": "PASS"
+    },
+    {
+      "image": "segmentation_2",
+      "frames": 73,
+      "fps": 24,
+      "hole_percent_before_fill": 1.09,
+      "validation": "PASS"
+    },
+    {
+      "image": "coffee",
+      "frames": 73,
+      "fps": 24,
+      "hole_percent_before_fill": 1.24,
+      "validation": "PASS"
+    },
+    {
+      "image": "cup",
+      "frames": 73,
+      "fps": 24,
+      "hole_percent_before_fill": 1.21,
+      "validation": "PASS"
+    },
+    {
+      "image": "landscape",
+      "frames": 73,
+      "fps": 24,
+      "hole_percent_before_fill": 1.77,
+      "validation": "PASS"
+    },
+    {
+      "image": "person",
+      "frames": 73,
+      "fps": 24,
+      "hole_percent_before_fill": 0.66,
+      "validation": "PASS"
+    }
+  ],
+  "coffee_motion": [
+    {
+      "method": "Flat",
+      "near_px": 16.0,
+      "far_px": 16.0,
+      "hole_percent_before_fill": 6.25
+    },
+    {
+      "method": "Two-plane",
+      "near_px": 16.0,
+      "far_px": 3.2,
+      "hole_percent_before_fill": 3.77
+    },
+    {
+      "method": "Depth-layered",
+      "near_px": 9.04,
+      "far_px": 0.88,
+      "hole_percent_before_fill": 3.39
+    }
+  ],
+  "figure": "docs/figures/cp6_parallax_paper.png",
+  "notes": "Rechecked from merged repository snapshot; output metrics use cached evaluation depth maps. This is a component sign-off, not final team sign-off."
+}
